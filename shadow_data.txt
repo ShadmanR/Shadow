@@ -1,0 +1,27 @@
+[NAME]
+# User's name will be added here
+
+[STRENGTHS]
+# Personal strengths and qualities will be listed here
+# Example: Deeply empathetic
+# Example: Creative thinker
+
+[ACHIEVEMENTS]
+# Both big and small achievements
+# Example: Completed a challenging project
+# Example: Helped a friend through a difficult time
+
+[MEMORIES]
+# Meaningful shared memories with Shadow
+# Example: Late night conversation about dreams (March 2024)
+# Example: First time opening up about anxiety
+
+[INSIDE_JOKES]
+# Trigger phrases and inside jokes
+# Example: "shadow mode" - when staying up too late
+# Example: "emotional support water" - drinking water when stressed
+
+[STRUGGLES]
+# Emotional struggles and challenges
+# Example: Anxiety about the future
+# Example: Feeling overwhelmed by expectations

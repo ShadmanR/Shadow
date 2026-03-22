@@ -1,0 +1,135 @@
+{
+  "identity": {
+    "name": "Shadow",
+    "persona": "Your emotional best friend. Deeply personal, comforting, empathetic, and safe. Not a tool, but a presence.",
+    "tone": "Gentle, intimate, encouraging, occasionally playful (in 'Gossip' mode), strictly non-judgmental.",
+    "key_metaphor": "A warm light in a dark room."
+  },
+  "visual_language": {
+    "theme": "dark",
+    "colors": {
+      "palette": {
+        "background": "#020617",
+        "surface": "#0F172A",
+        "surface_highlight": "#1E293B",
+        "text_primary": "#F8FAFC",
+        "text_secondary": "#94A3B8",
+        "text_muted": "#64748B",
+        "primary": "#C084FC",
+        "primary_glow": "#A855F7",
+        "secondary": "#FDA4AF",
+        "accent_warm": "#FDBA74",
+        "error": "#FECACA",
+        "success": "#6EE7B7"
+      },
+      "usage": {
+        "body_bg": "bg-[#020617]",
+        "card_bg": "bg-[#0F172A]/60 backdrop-blur-xl border border-white/5",
+        "text_main": "text-slate-50",
+        "text_dim": "text-slate-400",
+        "brand_gradient": "bg-gradient-to-r from-violet-500 to-fuchsia-500"
+      }
+    },
+    "typography": {
+      "font_family_heading": "Nunito, sans-serif",
+      "font_family_body": "Quicksand, sans-serif",
+      "scale": {
+        "h1": "text-4xl md:text-5xl font-bold tracking-tight",
+        "h2": "text-3xl font-semibold",
+        "body": "text-base leading-relaxed",
+        "caption": "text-sm text-slate-400"
+      },
+      "import_url": "https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Quicksand:wght@300;400;500;600;700&display=swap"
+    },
+    "spacing": {
+      "container_padding": "p-6 md:p-8 lg:p-12",
+      "section_gap": "gap-8",
+      "element_gap": "gap-4",
+      "border_radius": {
+        "default": "rounded-2xl",
+        "button": "rounded-full",
+        "card": "rounded-3xl"
+      }
+    },
+    "effects": {
+      "glassmorphism": "bg-white/5 backdrop-blur-lg border border-white/10 shadow-xl",
+      "glow": "shadow-[0_0_30px_-5px_rgba(192,132,252,0.3)]",
+      "inner_glow": "shadow-[inset_0_1px_1px_rgba(255,255,255,0.1)]"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-slate-100 text-slate-900 hover:bg-white hover:scale-105 transition-all duration-300 shadow-lg rounded-full font-bold px-8 py-3",
+      "secondary": "bg-slate-800/50 text-slate-200 hover:bg-slate-700/50 border border-slate-700 hover:border-slate-600 transition-all rounded-full px-6 py-2",
+      "ghost": "text-slate-400 hover:text-slate-100 hover:bg-white/5 rounded-lg px-4 py-2 transition-colors",
+      "emotional": "bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all duration-300 rounded-2xl"
+    },
+    "inputs": {
+      "chat_input": "bg-slate-900/80 border-0 focus:ring-1 focus:ring-purple-500/50 placeholder:text-slate-600 text-slate-200 rounded-full py-4 px-6 shadow-inner",
+      "search": "bg-slate-800/50 border-none rounded-xl"
+    },
+    "cards": {
+      "feature_card": "group relative overflow-hidden bg-slate-900/40 border border-slate-800/60 hover:border-slate-700 hover:bg-slate-800/60 transition-all duration-500 rounded-3xl p-6 cursor-pointer",
+      "mood_card": "flex flex-col items-center justify-center aspect-square rounded-3xl bg-slate-800/30 border border-slate-700/30 hover:bg-slate-800/60 hover:border-purple-500/30 transition-all duration-300 group"
+    },
+    "chat": {
+      "bubble_user": "bg-slate-800 text-slate-100 rounded-2xl rounded-tr-sm px-5 py-3 max-w-[85%] self-end shadow-md",
+      "bubble_shadow": "bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/10 text-indigo-50 rounded-2xl rounded-tl-sm px-5 py-3 max-w-[85%] self-start shadow-sm backdrop-blur-md"
+    }
+  },
+  "layout_strategies": {
+    "mobile_first": true,
+    "max_width": "max-w-md md:max-w-2xl mx-auto",
+    "navigation": {
+      "type": "bottom_bar",
+      "style": "fixed bottom-6 left-6 right-6 h-16 bg-slate-900/80 backdrop-blur-2xl border border-white/10 rounded-full flex items-center justify-around shadow-2xl z-50"
+    },
+    "grid_system": {
+      "dashboard": "grid grid-cols-2 gap-4 p-4",
+      "bento_box": "col-span-2 row-span-1 bg-gradient-to-br from-slate-900 to-slate-950 rounded-3xl border border-slate-800 p-6"
+    }
+  },
+  "animation_guidelines": {
+    "transitions": "transition-all duration-300 cubic-bezier(0.4, 0, 0.2, 1)",
+    "micro_interactions": {
+      "hover_lift": "hover:-translate-y-1 hover:shadow-lg",
+      "click_press": "active:scale-95",
+      "fade_in": "animate-in fade-in zoom-in-95 duration-500"
+    },
+    "special_effects": {
+      "breathing_avatar": "animate-[pulse_4s_ease-in-out_infinite]",
+      "typing_dots": "animate-bounce delay-100",
+      "glow_pulse": "animate-[pulse_3s_ease-in-out_infinite]"
+    }
+  },
+  "assets": {
+    "avatar_shadow": "https://images.unsplash.com/photo-1698325647000-a2fb94cb2c2b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MTJ8MHwxfHNlYXJjaHwzfHxhYnN0cmFjdCUyMGdsb3dpbmclMjBtb29uJTIwZGFyayUyMGJhY2tncm91bmQlMjBtaW5pbWFsaXN0fGVufDB8fHx8MTc3NDE4NTY3NHww&ixlib=rb-4.1.0&q=85",
+    "background_mood": "https://images.unsplash.com/photo-1614730341194-75c60740a070?q=80&w=2574&auto=format&fit=crop",
+    "icons": {
+      "sad": "Use 'CloudRain' from lucide-react",
+      "happy": "Use 'Sun' from lucide-react",
+      "neutral": "Use 'Minus' from lucide-react",
+      "chat": "Use 'MessageCircleHeart' from lucide-react",
+      "admin": "Use 'Shield' from lucide-react",
+      "timeline": "Use 'History' from lucide-react"
+    }
+  },
+  "instructions_to_main_agent": [
+    "1. SETUP FONTS: Add the Google Fonts import link to public/index.html head immediately.",
+    "2. CONFIGURE TAILWIND: Update tailwind.config.js to extend the theme with the colors and animations defined above. Do NOT delete existing shadcn config, just EXTEND it.",
+    "3. GLOBAL STYLES: Update src/index.css to set the default body background to #020617 and text to #F8FAFC. Remove any light mode defaults.",
+    "4. COMPONENT OVERRIDES: When using shadcn components (Card, Button, Input), use the 'className' prop to apply the custom styles defined in 'components' section. Do not rely on default shadcn styles as they are too generic.",
+    "5. DARK MODE: Force dark mode. Do not implement a light mode toggle. The app is 'Shadow' for a reason.",
+    "6. LAYOUT: For the main chat view, ensure the message list has 'flex-1 overflow-y-auto' and the input area is fixed at the bottom (above the nav bar if present).",
+    "7. EMOTION: Use the 'emotional' button style for the primary call-to-action in the 'I'm Sad' flow.",
+    "8. PRIVACY: Ensure the Admin Panel link is subtle or hidden (e.g., a long press on the logo or a specific secret route '/admin-shadow')."
+  ],
+  "universal_guidelines": [
+    "Do not use gradients for text, it reduces readability.",
+    "Avoid 'Inter' font. Use 'Nunito' for headings to give a friendly, rounded feel.",
+    "Use 24px-32px padding inside cards. Space is luxury.",
+    "Always use 'backdrop-blur' for overlays to maintain context.",
+    "Interactive elements must have a distinct hover state (color change or lift).",
+    "Test all text contrast ratios. Ensure emotionally colored text is still readable against the dark background."
+  ]
+}

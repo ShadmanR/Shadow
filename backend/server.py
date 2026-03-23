@@ -231,6 +231,9 @@ async def chat(request: ChatRequest):
 async def sad_flow(request: SadFlowRequest):
     """Handle 'I'm Sad' flow"""
     try:
+        if request.choice not in ['talk', 'hold']:
+            raise HTTPException(status_code=400, detail="Invalid choice. Must be 'talk' or 'hold'")
+        
         session_id = request.session_id or str(uuid.uuid4())
         mode = 'sad_hold' if request.choice == 'hold' else 'sad_talk'
         

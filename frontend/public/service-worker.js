@@ -73,28 +73,54 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Handle push notifications (for future mood check-ins)
+// Handle push notifications
 self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (e) {
+    payload = { type: 'soft', title: 'Shadow', body: event.data ? event.data.text() : 'Thinking of you 🖤' };
+  }
+
+  const isLetter = payload.type === 'letter';
+  const title = payload.title || 'Shadow';
+  const body = payload.body || 'Thinking of you 🖤';
+
   const options = {
-    body: event.data ? event.data.text() : 'Shadow is thinking of you...',
+    body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    vibrate: [100, 50, 100],
+    vibrate: [80, 40, 80],
+    tag: isLetter ? 'shadow-letter' : 'shadow-soft',
+    renotify: false,
     data: {
-      dateOfArrival: Date.now(),
-      primaryKey: 1
+      type: payload.type || 'soft',
+      letter: payload.letter || null,
+      arrivedAt: Date.now()
     }
   };
 
-  event.waitUntil(
-    self.registration.showNotification('Shadow', options)
-  );
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
-// Handle notification clicks
+// Handle notification clicks - open app, pass letter via query string if present
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const data = event.notification.data || {};
+  let target = '/';
+  if (data.type === 'letter' && data.letter) {
+    // Stash letter in IndexedDB-free way: postMessage to clients after focus
+    target = '/?letter=1';
+  }
   event.waitUntil(
-    clients.openWindow('/')
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((winClients) => {
+      for (const c of winClients) {
+        if ('focus' in c) {
+          c.postMessage({ kind: 'shadow-notification', data });
+          return c.focus();
+        }
+      }
+      return clients.openWindow(target);
+    })
   );
 });

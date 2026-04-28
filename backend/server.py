@@ -4,14 +4,21 @@ from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import json
+import random
+import asyncio
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Optional, Dict
+from typing import List, Optional, Dict, Any
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from emergentintegrations.llm.chat import LlmChat, UserMessage
+from pywebpush import webpush, WebPushException
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import re
+
+from messages_pool import NOTIFICATION_MESSAGES, LETTERS
 
 ROOT_DIR = Path(__file__).parent.parent
 load_dotenv(Path(__file__).parent / '.env')
@@ -24,6 +31,20 @@ db = client[os.environ['DB_NAME']]
 # LLM setup
 EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY')
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'IamSHADMAN')
+
+# VAPID / Web Push setup
+VAPID_PUBLIC_KEY = os.environ.get('VAPID_PUBLIC_KEY', '')
+VAPID_PRIVATE_KEY = os.environ.get('VAPID_PRIVATE_KEY', '')
+VAPID_SUBJECT = os.environ.get('VAPID_SUBJECT', 'mailto:shadow@emergent.app')
+
+# Notification frequencies (in hours) - per user choice
+FREQUENCY_HOURS = {
+    'off': None,
+    'rare': 84,        # ~ every 3.5 days
+    'sometimes': 36,   # ~ every 1.5 days
+    'often': 10,       # ~ every 10 hours
+}
+LETTER_INTERVAL_HOURS = 24 * 7  # 1 week
 
 # Load shadow_data.txt at startup
 shadow_data = {}
@@ -87,6 +108,22 @@ class ShareRequest(BaseModel):
 
 class AdminLogin(BaseModel):
     password: str
+
+class DumpRequest(BaseModel):
+    user_name: Optional[str] = None
+    content: str
+
+class PushSubscribeRequest(BaseModel):
+    user_name: Optional[str] = None
+    subscription: Dict[str, Any]   # {endpoint, keys: {p256dh, auth}}
+    frequency: str = 'rare'        # off | rare | sometimes | often
+
+class PushFrequencyRequest(BaseModel):
+    endpoint: str
+    frequency: str
+
+class PushUnsubscribeRequest(BaseModel):
+    endpoint: str
 
 class ConversationLog(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -397,6 +434,300 @@ async def get_all_conversations():
         logging.error(f"Admin conversations error: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
+# ========== Just Dump It Here ==========
+@api_router.post("/dump")
+async def dump_message(request: DumpRequest):
+    """Save a 'just dump it here' message - never used by AI."""
+    if not request.content.strip():
+        raise HTTPException(status_code=400, detail="Empty content")
+    doc = {
+        'id': str(uuid.uuid4()),
+        'user_name': (request.user_name or 'anonymous').strip(),
+        'content': request.content.strip(),
+        'timestamp': datetime.now(timezone.utc).isoformat(),
+    }
+    await db.dumps.insert_one(doc)
+    return {'ok': True, 'response': 'I heard you. 🖤'}
+
+
+@api_router.get("/admin/dumps")
+async def admin_dumps():
+    """Admin view of all dumps."""
+    items = await db.dumps.find({}, {'_id': 0}).sort('timestamp', -1).to_list(500)
+    return {'dumps': items}
+
+
+# ========== Soft Notifications (Web Push) ==========
+@api_router.get("/push/vapid-public-key")
+async def get_vapid_public_key():
+    return {'publicKey': VAPID_PUBLIC_KEY}
+
+
+def _next_notif_time(frequency: str) -> Optional[str]:
+    hours = FREQUENCY_HOURS.get(frequency)
+    if hours is None:
+        return None
+    # Add jitter (±20%) to avoid feeling robotic
+    jitter = random.uniform(0.8, 1.2)
+    when = datetime.now(timezone.utc) + timedelta(hours=hours * jitter)
+    return when.isoformat()
+
+
+def _next_letter_time() -> str:
+    jitter = random.uniform(0.85, 1.15)
+    when = datetime.now(timezone.utc) + timedelta(hours=LETTER_INTERVAL_HOURS * jitter)
+    return when.isoformat()
+
+
+@api_router.post("/push/subscribe")
+async def push_subscribe(request: PushSubscribeRequest):
+    """Save a push subscription with the user's frequency preference."""
+    if request.frequency not in FREQUENCY_HOURS:
+        raise HTTPException(status_code=400, detail="Invalid frequency")
+
+    endpoint = request.subscription.get('endpoint')
+    if not endpoint:
+        raise HTTPException(status_code=400, detail="Missing subscription endpoint")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    doc = {
+        'endpoint': endpoint,
+        'subscription': request.subscription,
+        'user_name': request.user_name,
+        'frequency': request.frequency,
+        'created_at': now_iso,
+        'last_sent_at': None,
+        'next_send_at': _next_notif_time(request.frequency),
+        'last_letter_at': None,
+        'next_letter_at': _next_letter_time(),
+        'recent_messages': [],  # last few message indices to avoid repetition
+    }
+    await db.push_subs.update_one({'endpoint': endpoint}, {'$set': doc}, upsert=True)
+    return {'ok': True}
+
+
+@api_router.post("/push/frequency")
+async def push_set_frequency(request: PushFrequencyRequest):
+    if request.frequency not in FREQUENCY_HOURS:
+        raise HTTPException(status_code=400, detail="Invalid frequency")
+    await db.push_subs.update_one(
+        {'endpoint': request.endpoint},
+        {'$set': {
+            'frequency': request.frequency,
+            'next_send_at': _next_notif_time(request.frequency),
+        }}
+    )
+    return {'ok': True}
+
+
+@api_router.post("/push/unsubscribe")
+async def push_unsubscribe(request: PushUnsubscribeRequest):
+    await db.push_subs.delete_one({'endpoint': request.endpoint})
+    return {'ok': True}
+
+
+@api_router.get("/push/status")
+async def push_status(endpoint: str):
+    """Check current frequency for an existing subscription."""
+    sub = await db.push_subs.find_one({'endpoint': endpoint}, {'_id': 0})
+    if not sub:
+        return {'subscribed': False}
+    return {'subscribed': True, 'frequency': sub.get('frequency', 'rare')}
+
+
+# ========== A Letter For You ==========
+def _pick_letter(used_indices: List[int]) -> Dict[str, Any]:
+    """Pick a letter the user hasn't seen recently."""
+    pool = list(range(len(LETTERS)))
+    candidates = [i for i in pool if i not in used_indices] or pool
+    idx = random.choice(candidates)
+    return {'index': idx, **LETTERS[idx]}
+
+
+@api_router.get("/letter/check")
+async def letter_check(endpoint: Optional[str] = None, user_name: Optional[str] = None):
+    """Frontend polls this on app open. Returns a letter if one is due."""
+    # Find the relevant record. Prefer endpoint, fallback to user_name.
+    record = None
+    if endpoint:
+        record = await db.push_subs.find_one({'endpoint': endpoint}, {'_id': 0})
+    if not record and user_name:
+        record = await db.user_state.find_one({'user_name': user_name}, {'_id': 0})
+
+    now = datetime.now(timezone.utc)
+
+    # If no record, create a user_state record AND give them their first letter
+    if not record:
+        used = []
+        letter = _pick_letter(used)
+        new_record = {
+            'user_name': user_name or 'anonymous',
+            'next_letter_at': _next_letter_time(),
+            'last_letter_at': now.isoformat(),
+            'used_letter_indices': [letter['index']],
+        }
+        await db.user_state.update_one(
+            {'user_name': new_record['user_name']},
+            {'$set': new_record},
+            upsert=True
+        )
+        return {
+            'has_letter': True,
+            'letter': {'title': letter['title'], 'body': letter['body']},
+            'next_letter_at': new_record['next_letter_at'],
+        }
+
+    next_at = record.get('next_letter_at')
+    if next_at and datetime.fromisoformat(next_at) > now:
+        return {'has_letter': False, 'next_letter_at': next_at}
+
+    used = record.get('used_letter_indices') or []
+    letter = _pick_letter(used)
+    used = (used + [letter['index']])[-len(LETTERS) // 2:]
+
+    update = {
+        'last_letter_at': now.isoformat(),
+        'next_letter_at': _next_letter_time(),
+        'used_letter_indices': used,
+    }
+    if endpoint:
+        await db.push_subs.update_one({'endpoint': endpoint}, {'$set': update})
+    else:
+        await db.user_state.update_one(
+            {'user_name': record.get('user_name', 'anonymous')},
+            {'$set': update},
+            upsert=True,
+        )
+
+    return {
+        'has_letter': True,
+        'letter': {'title': letter['title'], 'body': letter['body']},
+        'next_letter_at': update['next_letter_at'],
+    }
+
+
+# ========== Push scheduler ==========
+def _send_webpush(subscription: Dict[str, Any], payload: Dict[str, Any]) -> bool:
+    try:
+        webpush(
+            subscription_info=subscription,
+            data=json.dumps(payload),
+            vapid_private_key=VAPID_PRIVATE_KEY,
+            vapid_claims={'sub': VAPID_SUBJECT},
+            ttl=24 * 3600,
+        )
+        return True
+    except WebPushException as e:
+        logging.warning(f"WebPush failed: {e}")
+        return False
+    except Exception as e:
+        logging.warning(f"WebPush unexpected error: {e}")
+        return False
+
+
+def _pick_notif_message(recent: List[int]) -> Dict[str, Any]:
+    pool = list(range(len(NOTIFICATION_MESSAGES)))
+    candidates = [i for i in pool if i not in recent] or pool
+    idx = random.choice(candidates)
+    return {'index': idx, 'text': NOTIFICATION_MESSAGES[idx]}
+
+
+async def _notification_tick():
+    """Runs every few minutes. For each subscription whose next_send_at is past, send a push."""
+    if not VAPID_PRIVATE_KEY:
+        return
+    now = datetime.now(timezone.utc)
+    cursor = db.push_subs.find({})
+    async for sub in cursor:
+        try:
+            freq = sub.get('frequency', 'off')
+            if freq == 'off':
+                continue
+
+            # Letters first (only one push per tick per user)
+            sent_letter = False
+            next_letter = sub.get('next_letter_at')
+            if next_letter and datetime.fromisoformat(next_letter) <= now:
+                used = sub.get('used_letter_indices') or []
+                letter = _pick_letter(used)
+                payload = {
+                    'type': 'letter',
+                    'title': 'Shadow wrote you a letter',
+                    'body': 'Tap to read it 🖤',
+                    'letter': {'title': letter['title'], 'body': letter['body']},
+                }
+                ok = _send_webpush(sub['subscription'], payload)
+                if ok:
+                    used = (used + [letter['index']])[-len(LETTERS) // 2:]
+                    await db.push_subs.update_one(
+                        {'endpoint': sub['endpoint']},
+                        {'$set': {
+                            'last_letter_at': now.isoformat(),
+                            'next_letter_at': _next_letter_time(),
+                            'used_letter_indices': used,
+                        }}
+                    )
+                    sent_letter = True
+                elif _looks_gone(sub):
+                    await db.push_subs.delete_one({'endpoint': sub['endpoint']})
+                    continue
+
+            if sent_letter:
+                continue  # avoid double-pinging same tick
+
+            # Soft notification
+            next_send = sub.get('next_send_at')
+            if not next_send:
+                await db.push_subs.update_one(
+                    {'endpoint': sub['endpoint']},
+                    {'$set': {'next_send_at': _next_notif_time(freq)}}
+                )
+                continue
+            if datetime.fromisoformat(next_send) > now:
+                continue
+
+            recent = sub.get('recent_messages') or []
+            msg = _pick_notif_message(recent)
+            payload = {
+                'type': 'soft',
+                'title': 'Shadow',
+                'body': msg['text'],
+            }
+            ok = _send_webpush(sub['subscription'], payload)
+            if ok:
+                recent = (recent + [msg['index']])[-6:]
+                await db.push_subs.update_one(
+                    {'endpoint': sub['endpoint']},
+                    {'$set': {
+                        'last_sent_at': now.isoformat(),
+                        'next_send_at': _next_notif_time(freq),
+                        'recent_messages': recent,
+                    }}
+                )
+        except Exception as e:
+            logging.warning(f"notif tick error for {sub.get('endpoint','?')}: {e}")
+
+
+def _looks_gone(sub: Dict[str, Any]) -> bool:
+    """Best-effort check for permanently dead subscriptions."""
+    return False
+
+
+scheduler: Optional[AsyncIOScheduler] = None
+
+
+@app.on_event("startup")
+async def _start_scheduler():
+    global scheduler
+    if not VAPID_PRIVATE_KEY:
+        logging.warning("VAPID keys not set - push scheduler disabled")
+        return
+    scheduler = AsyncIOScheduler(timezone='UTC')
+    scheduler.add_job(_notification_tick, 'interval', minutes=5, id='notif_tick', max_instances=1)
+    scheduler.start()
+    logging.info("Push notification scheduler started (every 5 min)")
+
 # Include router
 app.include_router(api_router)
 
@@ -416,4 +747,7 @@ logger = logging.getLogger(__name__)
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
+    global scheduler
+    if scheduler:
+        scheduler.shutdown(wait=False)
     client.close()

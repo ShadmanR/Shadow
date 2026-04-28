@@ -239,85 +239,15 @@ const ThemeOption = ({ themeKey, theme, onClose }) => {
   );
 };
 
-// Onboarding Component
-const Onboarding = ({ onComplete }) => {
-  const [step, setStep] = useState(0);
-  const [name, setName] = useState('');
-
-  const messages = [
-    "Hey there... *waves shyly*",
-    "I'm Shadow. I've been waiting for someone like you.",
-    "What should I call you?"
-  ];
-
-  useEffect(() => {
-    if (step < messages.length - 1) {
-      const timer = setTimeout(() => setStep(s => s + 1), 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [step]);
-
-  const handleSubmit = () => {
-    if (name.trim()) {
-      localStorage.setItem('shadow-user-name', name.trim());
-      onComplete(name.trim());
-    }
-  };
-
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6">
-      <motion.div
-        initial={{ scale: 0, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ delay: 0.3, type: 'spring' }}
-      >
-        <ShadowCharacter emotion="happy" size="xl" />
-      </motion.div>
-
-      <div className="mt-8 space-y-4 max-w-sm w-full">
-        <AnimatePresence mode="wait">
-          {messages.slice(0, step + 1).map((msg, idx) => (
-            <motion.div
-              key={idx}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center"
-            >
-              <ShadowBubble className="inline-block">{msg}</ShadowBubble>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-
-        {step >= messages.length - 1 && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            className="space-y-4 mt-8"
-          >
-            <GlassInput
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="Your name..."
-              onKeyPress={e => e.key === 'Enter' && handleSubmit()}
-              data-testid="onboarding-name-input"
-            />
-            <GlassButton 
-              variant="solid" 
-              className="w-full"
-              onClick={handleSubmit}
-              disabled={!name.trim()}
-              data-testid="onboarding-submit"
-            >
-              That's me!
-            </GlassButton>
-          </motion.div>
-        )}
-      </div>
-    </div>
-  );
-};
+// Soft, warm rotating greetings for the home page
+const HOME_GREETINGS = [
+  (n) => `Hey ${n}... I'm here. 🖤`,
+  (n) => `Hi ${n}. So glad it's you.`,
+  (n) => `Welcome back, ${n}. Take your time.`,
+  (n) => `Hey ${n} — soft hi from me.`,
+  (n) => `${n}... I was hoping you'd come by.`,
+  (n) => `Hey ${n}. No pressure — just here when you need me.`,
+];
 
 // Main Home Page
 const HomePage = ({ onNavigate, userName }) => {
@@ -325,6 +255,9 @@ const HomePage = ({ onNavigate, userName }) => {
   const [emotion, setEmotion] = useState('neutral');
   const [letter, setLetter] = useState(null);
   const [letterOpen, setLetterOpen] = useState(false);
+  const [greeting] = useState(
+    () => HOME_GREETINGS[Math.floor(Math.random() * HOME_GREETINGS.length)](userName || 'you')
+  );
   const { setThemeByMode } = useTheme();
   const letterCheckedRef = useRef(false);
 
@@ -425,12 +358,13 @@ const HomePage = ({ onNavigate, userName }) => {
         </motion.div>
 
         <motion.p
-          className="text-white/60 mt-4 text-center"
+          className="text-white/70 mt-4 text-center text-lg font-light"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
+          transition={{ delay: 0.4 }}
+          data-testid="home-greeting"
         >
-          Hey {userName}... how are you feeling?
+          {greeting}
         </motion.p>
 
         {/* Quick Action Buttons */}
@@ -1490,19 +1424,14 @@ const AdminPanel = ({ onBack }) => {
 
 // Main App
 function AppContent() {
-  const [page, setPage] = useState('loading');
+  const [page, setPage] = useState('home');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [userName, setUserName] = useState('');
+  const [userName] = useState('Orthee');
   const [chatProps, setChatProps] = useState({});
 
   useEffect(() => {
-    const savedName = localStorage.getItem('shadow-user-name');
-    if (savedName) {
-      setUserName(savedName);
-      setPage('home');
-    } else {
-      setPage('onboarding');
-    }
+    // Persist for any helpers that read it (push subscribe etc.)
+    localStorage.setItem('shadow-user-name', 'Orthee');
 
     // Check for admin route
     if (window.location.pathname === '/admin-shadow') {
@@ -1518,11 +1447,6 @@ function AppContent() {
   const handleBack = () => {
     setPage('home');
     setChatProps({});
-  };
-
-  const handleOnboardingComplete = (name) => {
-    setUserName(name);
-    setPage('home');
   };
 
   return (
@@ -1556,8 +1480,6 @@ function AppContent() {
           transition={{ duration: 0.3 }}
           className="h-full"
         >
-          {page === 'loading' && <div className="min-h-screen" />}
-          {page === 'onboarding' && <Onboarding onComplete={handleOnboardingComplete} />}
           {page === 'home' && <HomePage onNavigate={handleNavigate} userName={userName} />}
           {page === 'sad-flow' && <SadFlowPage onBack={handleBack} onNavigate={handleNavigate} />}
           {page === 'chat' && <ChatPage onBack={handleBack} mode="chat" initialMessage={chatProps.initialMessage} />}

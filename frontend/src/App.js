@@ -1,10 +1,23 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { MessageCircleHeart, CloudRain, Sun, Sparkles, History, Send } from 'lucide-react';
+import { MessageCircleHeart, CloudRain, Sun, Sparkles, History, Send, Download } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
+
+// Register Service Worker for PWA
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/service-worker.js')
+      .then((registration) => {
+        console.log('SW registered:', registration.scope);
+      })
+      .catch((error) => {
+        console.log('SW registration failed:', error);
+      });
+  });
+}
 
 const TypingIndicator = () => (
   <div className="flex items-center gap-2 px-5 py-3 rounded-2xl rounded-tl-sm bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/10 backdrop-blur-md max-w-[85%]">
@@ -44,10 +57,82 @@ const FeatureCard = ({ icon: Icon, title, onClick, gradient = false }) => (
   </div>
 );
 
-const HomePage = ({ onNavigate }) => {
+const HomePage = ({ onNavigate, onQuickChat }) => {
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [showInstallBanner, setShowInstallBanner] = useState(false);
+
+  // Listen for PWA install prompt
+  useEffect(() => {
+    const handler = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+      // Show install banner if not already installed
+      if (!window.matchMedia('(display-mode: standalone)').matches) {
+        setShowInstallBanner(true);
+      }
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const handleInstall = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setShowInstallBanner(false);
+      toast.success('Shadow is now installed!');
+    }
+    setInstallPrompt(null);
+  };
+
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
+    
+    const message = input.trim();
+    setInput('');
+    setLoading(true);
+    
+    try {
+      const res = await axios.post(`${API}/chat`, { message, mode: 'chat' });
+      onQuickChat(message, res.data.response, res.data.session_id);
+    } catch (error) {
+      console.error('Chat error:', error);
+      toast.error('Something went wrong. Please try again.');
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#020617] flex flex-col" data-testid="home-page">
-      <div className="flex-1 overflow-y-auto px-6 py-8 pb-24">
+      {/* Install Banner */}
+      {showInstallBanner && (
+        <div className="bg-gradient-to-r from-violet-600/90 to-purple-600/90 backdrop-blur-xl px-4 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Download className="w-5 h-5 text-white" />
+            <span className="text-white text-sm font-medium">Install Shadow on your device</span>
+          </div>
+          <div className="flex gap-2">
+            <button 
+              onClick={() => setShowInstallBanner(false)}
+              className="text-white/70 text-sm hover:text-white"
+            >
+              Later
+            </button>
+            <button 
+              onClick={handleInstall}
+              data-testid="install-app-button"
+              className="bg-white text-purple-600 px-4 py-1.5 rounded-full text-sm font-bold hover:bg-slate-100 transition-colors"
+            >
+              Install
+            </button>
+          </div>
+        </div>
+      )}
+      
+      <div className="flex-1 overflow-y-auto px-6 py-8 pb-32">
         <div className="max-w-md mx-auto">
           {/* Header */}
           <div className="text-center mb-12 mt-8">
@@ -85,23 +170,42 @@ const HomePage = ({ onNavigate }) => {
             />
           </div>
 
-          {/* Chat Button */}
-          <button 
-            onClick={() => onNavigate('chat')}
-            data-testid="start-chat-button"
-            className="w-full bg-slate-100 text-slate-900 hover:bg-white hover:scale-105 transition-all duration-300 shadow-lg rounded-full font-bold py-4 px-8 text-lg"
-          >
-            Start Chatting
-          </button>
-
           {/* Our Story Button */}
           <button 
             onClick={() => onNavigate('story')}
             data-testid="our-story-button"
-            className="w-full mt-4 bg-slate-800/50 text-slate-200 hover:bg-slate-700/50 border border-slate-700 hover:border-slate-600 transition-all rounded-full px-6 py-3"
+            className="w-full bg-slate-800/50 text-slate-200 hover:bg-slate-700/50 border border-slate-700 hover:border-slate-600 transition-all rounded-full px-6 py-3"
           >
             <History className="inline w-5 h-5 mr-2" />
             Our Story
+          </button>
+        </div>
+      </div>
+
+      {/* Fixed Bottom Chat Input */}
+      <div className="fixed bottom-0 left-0 right-0 bg-[#020617]/95 backdrop-blur-2xl border-t border-white/10 px-6 py-4 z-50">
+        <div className="max-w-md mx-auto flex gap-3">
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
+            placeholder="Talk to Shadow..."
+            disabled={loading}
+            data-testid="home-chat-input"
+            className="flex-1 bg-slate-900/80 border border-slate-700/50 focus:ring-1 focus:ring-purple-500/50 focus:border-purple-500/50 placeholder:text-slate-600 text-slate-200 rounded-full py-4 px-6 shadow-inner disabled:opacity-50"
+          />
+          <button 
+            onClick={handleSend}
+            disabled={loading || !input.trim()}
+            data-testid="home-chat-send"
+            className="bg-gradient-to-r from-violet-500 to-purple-600 text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100"
+          >
+            {loading ? (
+              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            ) : (
+              <Send className="w-5 h-5" />
+            )}
           </button>
         </div>
       </div>
@@ -109,12 +213,15 @@ const HomePage = ({ onNavigate }) => {
   );
 };
 
-const SadFlowPage = ({ onBack }) => {
+const SadFlowPage = ({ onBack, onOpenChat }) => {
   const [step, setStep] = useState('choose');
   const [choice, setChoice] = useState(null);
   const [message, setMessage] = useState('');
   const [response, setResponse] = useState('');
   const [loading, setLoading] = useState(false);
+  const [sessionId, setSessionId] = useState(null);
+  const [followUpInput, setFollowUpInput] = useState('');
+  const [sendingFollowUp, setSendingFollowUp] = useState(false);
 
   const handleChoice = async (selectedChoice) => {
     setChoice(selectedChoice);
@@ -131,12 +238,33 @@ const SadFlowPage = ({ onBack }) => {
         message: message || "I'm feeling sad"
       });
       setResponse(res.data.response);
+      setSessionId(res.data.session_id);
       setStep('response');
     } catch (error) {
       console.error('Sad flow error:', error);
       toast.error('Something went wrong. Please try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleFollowUp = async () => {
+    if (!followUpInput.trim() || sendingFollowUp) return;
+    
+    const userMessage = followUpInput.trim();
+    setSendingFollowUp(true);
+    
+    try {
+      // Open full chat with existing conversation
+      onOpenChat([
+        { role: 'user', content: choice === 'hold' ? "I'm feeling sad" : message },
+        { role: 'shadow', content: response },
+        { role: 'user', content: userMessage }
+      ], sessionId, 'sad_' + choice);
+    } catch (error) {
+      console.error('Follow up error:', error);
+      toast.error('Something went wrong');
+      setSendingFollowUp(false);
     }
   };
 
@@ -221,6 +349,29 @@ const SadFlowPage = ({ onBack }) => {
               <div className="bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/10 rounded-3xl p-6 mb-6 backdrop-blur-md">
                 <p className="text-indigo-50 text-base leading-relaxed whitespace-pre-wrap">{response}</p>
               </div>
+              
+              {/* Soft input field - always visible */}
+              <div className="mb-4">
+                <div className="flex gap-3">
+                  <input
+                    type="text"
+                    value={followUpInput}
+                    onChange={(e) => setFollowUpInput(e.target.value)}
+                    onKeyPress={(e) => e.key === 'Enter' && handleFollowUp()}
+                    data-testid="sad-flow-followup-input"
+                    className="flex-1 bg-slate-900/60 border border-slate-700/30 focus:ring-1 focus:ring-purple-500/50 focus:border-purple-500/50 placeholder:text-slate-700 text-slate-200 rounded-full py-3 px-5"
+                  />
+                  <button 
+                    onClick={handleFollowUp}
+                    disabled={!followUpInput.trim() || sendingFollowUp}
+                    data-testid="sad-flow-followup-send"
+                    className="bg-slate-800/50 text-slate-300 rounded-full p-3 hover:bg-slate-700/50 transition-colors disabled:opacity-30"
+                  >
+                    <Send className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
               <button 
                 onClick={onBack}
                 data-testid="sad-flow-done"
@@ -236,12 +387,13 @@ const SadFlowPage = ({ onBack }) => {
   );
 };
 
-const ChatPage = ({ onBack, mode = 'chat', initialPrompt = null }) => {
-  const [messages, setMessages] = useState([]);
+const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionId = null, initialPrompt = null }) => {
+  const [messages, setMessages] = useState(initialMessages);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [sessionId, setSessionId] = useState(null);
+  const [sessionId, setSessionId] = useState(initialSessionId);
   const messagesEndRef = useRef(null);
+  const initialProcessed = useRef(false);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -252,10 +404,40 @@ const ChatPage = ({ onBack, mode = 'chat', initialPrompt = null }) => {
   }, [messages, loading]);
 
   useEffect(() => {
-    if (initialPrompt) {
+    // Handle initial prompt (for Share mode)
+    if (initialPrompt && !initialProcessed.current) {
+      initialProcessed.current = true;
       handleSend(initialPrompt);
     }
+    // Handle continuing conversation from sad flow
+    if (initialMessages.length > 0 && !initialProcessed.current) {
+      initialProcessed.current = true;
+      const lastMessage = initialMessages[initialMessages.length - 1];
+      if (lastMessage.role === 'user') {
+        // Need to get Shadow's response
+        continueConversation(lastMessage.content);
+      }
+    }
   }, []);
+
+  const continueConversation = async (userMessage) => {
+    setLoading(true);
+    try {
+      const res = await axios.post(`${API}/chat`, {
+        message: userMessage,
+        mode,
+        session_id: sessionId
+      });
+      
+      if (!sessionId) setSessionId(res.data.session_id);
+      setMessages(prev => [...prev, { role: 'shadow', content: res.data.response }]);
+    } catch (error) {
+      console.error('Continue conversation error:', error);
+      toast.error('Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSend = async (text = input) => {
     if (!text.trim()) return;
@@ -286,6 +468,8 @@ const ChatPage = ({ onBack, mode = 'chat', initialPrompt = null }) => {
 
   const getTitle = () => {
     if (mode === 'share') return "Let's hear it! 👀";
+    if (mode === 'great') return "You're Amazing";
+    if (mode === 'roast') return "Roast Mode 🔥";
     return 'Chat with Shadow';
   };
 
@@ -337,6 +521,139 @@ const ChatPage = ({ onBack, mode = 'chat', initialPrompt = null }) => {
             onClick={() => handleSend()}
             disabled={loading || !input.trim()}
             data-testid="chat-send-button"
+            className="bg-gradient-to-r from-violet-500 to-purple-600 text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100"
+          >
+            <Send className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const FeatureChatPage = ({ onBack, featureType }) => {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sessionId, setSessionId] = useState(null);
+  const messagesEndRef = useRef(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, loading]);
+
+  useEffect(() => {
+    // Fetch initial feature response
+    fetchFeatureResponse();
+  }, []);
+
+  const fetchFeatureResponse = async () => {
+    try {
+      const endpoint = featureType === 'great' ? `${API}/remind-great` : `${API}/roast`;
+      const res = await axios.get(endpoint);
+      
+      const initialUserMsg = featureType === 'great' 
+        ? "Remind me why I'm great" 
+        : "Roast me (but make it loving)";
+      
+      setMessages([
+        { role: 'user', content: initialUserMsg },
+        { role: 'shadow', content: res.data.response }
+      ]);
+      setSessionId(res.data.session_id || null);
+    } catch (error) {
+      console.error('Feature response error:', error);
+      toast.error('Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSend = async () => {
+    if (!input.trim() || loading) return;
+    
+    const userMessage = input.trim();
+    setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    setInput('');
+    setLoading(true);
+
+    try {
+      const res = await axios.post(`${API}/chat`, {
+        message: userMessage,
+        mode: featureType,
+        session_id: sessionId
+      });
+      
+      if (!sessionId) setSessionId(res.data.session_id);
+      setMessages(prev => [...prev, { role: 'shadow', content: res.data.response }]);
+    } catch (error) {
+      console.error('Chat error:', error);
+      toast.error('Something went wrong');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getTitle = () => {
+    return featureType === 'great' ? "You're Amazing ✨" : "Roast Mode 🔥";
+  };
+
+  return (
+    <div className="min-h-screen bg-[#020617] flex flex-col" data-testid="feature-chat-page">
+      <div className="bg-slate-900/80 backdrop-blur-2xl border-b border-white/10 px-6 py-4 flex items-center justify-between">
+        <button 
+          onClick={onBack}
+          data-testid="feature-chat-back-button"
+          className="text-slate-400 hover:text-slate-100 transition-colors"
+        >
+          ← Back
+        </button>
+        <h2 className="font-heading font-bold text-xl text-slate-50">{getTitle()}</h2>
+        <div className="w-8"></div>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-6 py-6" data-testid="feature-chat-messages">
+        <div className="max-w-2xl mx-auto">
+          {messages.length === 0 && loading && (
+            <div className="text-center text-slate-400 mt-20">
+              <div className="typing-indicator flex gap-1 justify-center">
+                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
+                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
+                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
+              </div>
+              <p className="mt-4">Shadow is thinking...</p>
+            </div>
+          )}
+          
+          {messages.map((msg, idx) => (
+            <ChatBubble key={idx} message={msg.content} isUser={msg.role === 'user'} />
+          ))}
+          
+          {loading && messages.length > 0 && <TypingIndicator />}
+          
+          <div ref={messagesEndRef} />
+        </div>
+      </div>
+
+      <div className="bg-slate-900/80 backdrop-blur-2xl border-t border-white/10 px-6 py-4">
+        <div className="max-w-2xl mx-auto flex gap-3">
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
+            placeholder="Reply to Shadow..."
+            data-testid="feature-chat-input"
+            className="flex-1 bg-slate-900/80 border-0 focus:ring-1 focus:ring-purple-500/50 placeholder:text-slate-600 text-slate-200 rounded-full py-4 px-6 shadow-inner"
+          />
+          <button 
+            onClick={handleSend}
+            disabled={loading || !input.trim()}
+            data-testid="feature-chat-send-button"
             className="bg-gradient-to-r from-violet-500 to-purple-600 text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100"
           >
             <Send className="w-5 h-5" />
@@ -517,6 +834,7 @@ const AdminPanel = ({ onBack }) => {
 
 function App() {
   const [currentPage, setCurrentPage] = useState('home');
+  const [chatContext, setChatContext] = useState({ messages: [], sessionId: null, mode: 'chat' });
 
   const handleNavigate = (page) => {
     setCurrentPage(page);
@@ -524,37 +842,25 @@ function App() {
 
   const handleBack = () => {
     setCurrentPage('home');
+    setChatContext({ messages: [], sessionId: null, mode: 'chat' });
   };
 
-  const handleRemindGreat = async () => {
-    try {
-      const res = await axios.get(`${API}/remind-great`);
-      toast.success(res.data.response, { duration: 10000 });
-    } catch (error) {
-      console.error('Remind great error:', error);
-      toast.error('Something went wrong');
-    }
+  const handleQuickChat = (userMessage, shadowResponse, sessionId) => {
+    setChatContext({
+      messages: [
+        { role: 'user', content: userMessage },
+        { role: 'shadow', content: shadowResponse }
+      ],
+      sessionId,
+      mode: 'chat'
+    });
+    setCurrentPage('chat');
   };
 
-  const handleRoast = async () => {
-    try {
-      const res = await axios.get(`${API}/roast`);
-      toast.success(res.data.response, { duration: 10000 });
-    } catch (error) {
-      console.error('Roast error:', error);
-      toast.error('Something went wrong');
-    }
+  const handleOpenChatFromSadFlow = (messages, sessionId, mode) => {
+    setChatContext({ messages, sessionId, mode });
+    setCurrentPage('chat');
   };
-
-  useEffect(() => {
-    if (currentPage === 'remind-great') {
-      handleRemindGreat();
-      setTimeout(() => setCurrentPage('home'), 500);
-    } else if (currentPage === 'roast') {
-      handleRoast();
-      setTimeout(() => setCurrentPage('home'), 500);
-    }
-  }, [currentPage]);
 
   // Check for admin route
   useEffect(() => {
@@ -567,10 +873,19 @@ function App() {
     <div className="App">
       <Toaster position="top-center" richColors />
       
-      {currentPage === 'home' && <HomePage onNavigate={handleNavigate} />}
-      {currentPage === 'sad-flow' && <SadFlowPage onBack={handleBack} />}
-      {currentPage === 'chat' && <ChatPage onBack={handleBack} mode="chat" />}
+      {currentPage === 'home' && <HomePage onNavigate={handleNavigate} onQuickChat={handleQuickChat} />}
+      {currentPage === 'sad-flow' && <SadFlowPage onBack={handleBack} onOpenChat={handleOpenChatFromSadFlow} />}
+      {currentPage === 'chat' && (
+        <ChatPage 
+          onBack={handleBack} 
+          mode={chatContext.mode} 
+          initialMessages={chatContext.messages}
+          initialSessionId={chatContext.sessionId}
+        />
+      )}
       {currentPage === 'share' && <ChatPage onBack={handleBack} mode="share" initialPrompt="Ooh, spill it! What happened?! 👀" />}
+      {currentPage === 'remind-great' && <FeatureChatPage onBack={handleBack} featureType="great" />}
+      {currentPage === 'roast' && <FeatureChatPage onBack={handleBack} featureType="roast" />}
       {currentPage === 'story' && <OurStoryPage onBack={handleBack} />}
       {currentPage === 'admin' && <AdminPanel onBack={handleBack} />}
     </div>

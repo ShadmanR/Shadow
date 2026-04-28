@@ -1,76 +1,92 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-// Theme definitions
+// New biophilic, low-saturation dark mode themes
 export const themes = {
-  safeHarbor: {
-    name: 'Safe Harbor',
-    description: 'Calming & peaceful',
-    icon: '🌙',
+  quietRoom: {
+    name: 'The Quiet Room',
+    description: 'Grounded & restful',
+    icon: '🌿',
     colors: {
-      bg: '#0D1117',
-      surface: '#161B22',
-      surfaceHighlight: '#21262D',
-      accent: '#B39DDB',
-      accentGlow: '#9575CD',
-      accentMuted: '#B39DDB40',
-      text: '#F0F6FC',
-      textSecondary: '#8B949E',
-      textMuted: '#6E7681',
-      gradient: 'from-purple-400 via-violet-400 to-purple-500',
-      gradientBg: 'from-purple-600/20 to-violet-600/20',
-      shadow: 'rgba(179, 157, 219, 0.3)',
+      bg: '#1A1D1C',
+      surface: '#232726',
+      surfaceHighlight: '#2D3130',
+      accent: '#8CA595',
+      accentGlow: '#9DB5A6',
+      accentMuted: 'rgba(140, 165, 149, 0.25)',
+      secondary: '#D1E0D7',
+      text: '#E2E6E3',
+      textSecondary: '#A8B0AC',
+      textMuted: '#6B7570',
+      shadow: 'rgba(140, 165, 149, 0.2)',
     }
   },
-  emberGlow: {
-    name: 'Ember Glow',
-    description: 'Warm & grounded',
-    icon: '🔥',
+  heavyBlanket: {
+    name: 'The Heavy Blanket',
+    description: 'Deeply comforting',
+    icon: '🧸',
     colors: {
-      bg: '#121212',
-      surface: '#1E1E1E',
-      surfaceHighlight: '#2D2D2D',
-      accent: '#D4AF37',
-      accentGlow: '#FFD700',
-      accentMuted: '#D4AF3740',
-      text: '#FAFAFA',
-      textSecondary: '#A0A0A0',
-      textMuted: '#6B6B6B',
-      gradient: 'from-amber-400 via-yellow-500 to-orange-400',
-      gradientBg: 'from-amber-600/20 to-orange-600/20',
-      shadow: 'rgba(212, 175, 55, 0.3)',
+      bg: '#1F1B1A',
+      surface: '#2A2423',
+      surfaceHighlight: '#352E2C',
+      accent: '#C08479',
+      accentGlow: '#D19589',
+      accentMuted: 'rgba(192, 132, 121, 0.25)',
+      secondary: '#E2BDB5',
+      text: '#EAE0D5',
+      textSecondary: '#B5A99D',
+      textMuted: '#7A6E64',
+      shadow: 'rgba(192, 132, 121, 0.2)',
     }
   },
-  electricGossip: {
-    name: 'Electric Gossip',
-    description: 'Vibrant & energetic',
-    icon: '⚡',
+  warmLamp: {
+    name: 'The Warm Lamp',
+    description: 'Cheerful golden hour',
+    icon: '🌅',
     colors: {
-      bg: '#0F051D',
-      surface: '#1C0B2D',
-      surfaceHighlight: '#2A1042',
-      accent: '#00F5FF',
-      accentGlow: '#00D4FF',
-      accentMuted: '#00F5FF40',
-      text: '#F0F8FF',
-      textSecondary: '#A0C4E8',
-      textMuted: '#6B8FAD',
-      gradient: 'from-cyan-400 via-teal-400 to-cyan-300',
-      gradientBg: 'from-cyan-600/20 to-teal-600/20',
-      shadow: 'rgba(0, 245, 255, 0.3)',
+      bg: '#211B24',
+      surface: '#2B232E',
+      surfaceHighlight: '#362D3A',
+      accent: '#E8A598',
+      accentGlow: '#F6D365',
+      accentMuted: 'rgba(232, 165, 152, 0.25)',
+      secondary: '#F6D365',
+      text: '#F3E8EE',
+      textSecondary: '#BFB1B9',
+      textMuted: '#8A7D85',
+      shadow: 'rgba(246, 211, 101, 0.2)',
     }
   }
+};
+
+// Map modes/pages to themes
+export const modeThemeMap = {
+  'home': 'quietRoom',
+  'chat': 'quietRoom',
+  'sad-flow': 'heavyBlanket',
+  'sad_talk': 'heavyBlanket',
+  'sad_hold': 'heavyBlanket',
+  'share': 'warmLamp',
+  'remind-great': 'warmLamp',
+  'roast': 'warmLamp',
+  'story': 'quietRoom',
+  'great': 'warmLamp',
 };
 
 const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
-  const [currentTheme, setCurrentTheme] = useState('safeHarbor');
+  const [currentTheme, setCurrentTheme] = useState('quietRoom');
+  const [manualOverride, setManualOverride] = useState(false);
   
-  // Load saved theme from localStorage
+  // Load saved theme preference
   useEffect(() => {
     const savedTheme = localStorage.getItem('shadow-theme');
+    const savedOverride = localStorage.getItem('shadow-theme-override');
     if (savedTheme && themes[savedTheme]) {
       setCurrentTheme(savedTheme);
+    }
+    if (savedOverride === 'true') {
+      setManualOverride(true);
     }
   }, []);
 
@@ -85,6 +101,7 @@ export const ThemeProvider = ({ children }) => {
     root.style.setProperty('--theme-accent', theme.colors.accent);
     root.style.setProperty('--theme-accent-glow', theme.colors.accentGlow);
     root.style.setProperty('--theme-accent-muted', theme.colors.accentMuted);
+    root.style.setProperty('--theme-secondary', theme.colors.secondary);
     root.style.setProperty('--theme-text', theme.colors.text);
     root.style.setProperty('--theme-text-secondary', theme.colors.textSecondary);
     root.style.setProperty('--theme-text-muted', theme.colors.textMuted);
@@ -94,16 +111,38 @@ export const ThemeProvider = ({ children }) => {
     localStorage.setItem('shadow-theme', currentTheme);
   }, [currentTheme]);
 
+  // Set theme manually (user choice)
   const setTheme = (themeName) => {
     if (themes[themeName]) {
       setCurrentTheme(themeName);
+      setManualOverride(true);
+      localStorage.setItem('shadow-theme-override', 'true');
     }
+  };
+
+  // Set theme automatically based on mode (only if no manual override)
+  const setThemeByMode = (mode) => {
+    if (!manualOverride) {
+      const mappedTheme = modeThemeMap[mode] || 'quietRoom';
+      if (mappedTheme !== currentTheme) {
+        setCurrentTheme(mappedTheme);
+      }
+    }
+  };
+
+  // Reset to auto mode
+  const enableAutoTheme = () => {
+    setManualOverride(false);
+    localStorage.setItem('shadow-theme-override', 'false');
   };
 
   return (
     <ThemeContext.Provider value={{ 
       currentTheme, 
       setTheme, 
+      setThemeByMode,
+      enableAutoTheme,
+      manualOverride,
       theme: themes[currentTheme],
       themes 
     }}>

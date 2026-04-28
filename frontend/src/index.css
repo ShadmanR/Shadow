@@ -3,16 +3,18 @@
 @tailwind utilities;
 
 :root {
-  --theme-bg: #0D1117;
-  --theme-surface: #161B22;
-  --theme-surface-highlight: #21262D;
-  --theme-accent: #B39DDB;
-  --theme-accent-glow: #9575CD;
-  --theme-accent-muted: rgba(179, 157, 219, 0.25);
-  --theme-text: #F0F6FC;
-  --theme-text-secondary: #8B949E;
-  --theme-text-muted: #6E7681;
-  --theme-shadow: rgba(179, 157, 219, 0.3);
+  /* The Quiet Room - Default */
+  --theme-bg: #1A1D1C;
+  --theme-surface: #232726;
+  --theme-surface-highlight: #2D3130;
+  --theme-accent: #8CA595;
+  --theme-accent-glow: #9DB5A6;
+  --theme-accent-muted: rgba(140, 165, 149, 0.25);
+  --theme-secondary: #D1E0D7;
+  --theme-text: #E2E6E3;
+  --theme-text-secondary: #A8B0AC;
+  --theme-text-muted: #6B7570;
+  --theme-shadow: rgba(140, 165, 149, 0.2);
 }
 
 body {
@@ -22,7 +24,7 @@ body {
     -moz-osx-font-smoothing: grayscale;
     background: var(--theme-bg);
     color: var(--theme-text);
-    transition: background-color 0.5s ease, color 0.3s ease;
+    transition: background-color 0.6s ease, color 0.4s ease;
 }
 
 code {

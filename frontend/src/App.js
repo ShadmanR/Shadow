@@ -22,7 +22,7 @@ if ('serviceWorker' in navigator) {
 
 // Theme Selector Component
 const ThemeSelector = ({ isOpen, onClose }) => {
-  const { currentTheme, setTheme, theme } = useTheme();
+  const { currentTheme, setTheme, enableAutoTheme, manualOverride } = useTheme();
   
   if (!isOpen) return null;
   
@@ -34,9 +34,29 @@ const ThemeSelector = ({ isOpen, onClose }) => {
         style={{ backgroundColor: 'var(--theme-surface)' }}
         onClick={e => e.stopPropagation()}
       >
-        <h3 className="font-heading font-bold text-xl mb-4 text-center" style={{ color: 'var(--theme-text)' }}>
+        <h3 className="font-heading font-bold text-xl mb-2 text-center" style={{ color: 'var(--theme-text)' }}>
           Choose Your Vibe
         </h3>
+        <p className="text-center text-sm mb-4" style={{ color: 'var(--theme-text-muted)' }}>
+          {manualOverride ? 'Manual mode' : 'Auto-switching by mood'}
+        </p>
+        
+        {manualOverride && (
+          <button
+            onClick={() => {
+              enableAutoTheme();
+              onClose();
+            }}
+            className="w-full mb-4 py-2 rounded-xl text-sm font-medium transition-all"
+            style={{ 
+              backgroundColor: 'var(--theme-accent-muted)',
+              color: 'var(--theme-accent)'
+            }}
+          >
+            Enable auto theme switching
+          </button>
+        )}
+        
         <div className="space-y-3">
           {Object.entries(themes).map(([key, t]) => (
             <button
@@ -205,6 +225,12 @@ const HomePage = ({ onNavigate, onQuickChat }) => {
   const [loading, setLoading] = useState(false);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const { setThemeByMode } = useTheme();
+
+  // Set theme for home page
+  useEffect(() => {
+    setThemeByMode('home');
+  }, []);
 
   // Listen for PWA install prompt
   useEffect(() => {
@@ -395,6 +421,12 @@ const SadFlowPage = ({ onBack, onOpenChat }) => {
   const [sessionId, setSessionId] = useState(null);
   const [followUpInput, setFollowUpInput] = useState('');
   const [sendingFollowUp, setSendingFollowUp] = useState(false);
+  const { setThemeByMode } = useTheme();
+
+  // Set Heavy Blanket theme for sad flow
+  useEffect(() => {
+    setThemeByMode('sad-flow');
+  }, []);
 
   // Streaming effect - display text word by word
   useEffect(() => {
@@ -655,6 +687,12 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionI
   const [sessionId, setSessionId] = useState(initialSessionId);
   const messagesEndRef = useRef(null);
   const initialProcessed = useRef(false);
+  const { setThemeByMode } = useTheme();
+
+  // Set theme based on chat mode
+  useEffect(() => {
+    setThemeByMode(mode);
+  }, [mode]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -826,6 +864,12 @@ const FeatureChatPage = ({ onBack, featureType }) => {
   const [streamingIndex, setStreamingIndex] = useState(-1);
   const [sessionId, setSessionId] = useState(null);
   const messagesEndRef = useRef(null);
+  const { setThemeByMode } = useTheme();
+
+  // Set Warm Lamp theme for positive features
+  useEffect(() => {
+    setThemeByMode(featureType);
+  }, [featureType]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -981,6 +1025,12 @@ const FeatureChatPage = ({ onBack, featureType }) => {
 const OurStoryPage = ({ onBack }) => {
   const [memories, setMemories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const { setThemeByMode } = useTheme();
+
+  // Set Quiet Room theme for story
+  useEffect(() => {
+    setThemeByMode('story');
+  }, []);
 
   useEffect(() => {
     const fetchStory = async () => {

@@ -1346,36 +1346,50 @@ const OurStoryPage = ({ onBack }) => {
 const AdminPanel = ({ onBack }) => {
   const [auth, setAuth] = useState(false);
   const [password, setPassword] = useState('');
+  const [tab, setTab] = useState('conversations');
   const [conversations, setConversations] = useState([]);
+  const [dumps, setDumps] = useState([]);
+  const [subs, setSubs] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
     try {
       await axios.post(`${API}/admin/login`, { password });
       setAuth(true);
-      loadConversations();
+      loadAll();
     } catch (e) {
       toast.error('Invalid password');
     }
   };
 
-  const loadConversations = async () => {
+  const loadAll = async () => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API}/admin/conversations`);
-      setConversations(res.data.conversations);
+      const [c, d, s] = await Promise.all([
+        axios.get(`${API}/admin/conversations`),
+        axios.get(`${API}/admin/dumps`),
+        axios.get(`${API}/admin/push-subs`),
+      ]);
+      setConversations(c.data.conversations || []);
+      setDumps(d.data.dumps || []);
+      setSubs(s.data.subscribers || []);
     } catch (e) {
-      toast.error('Failed to load');
+      toast.error('Failed to load admin data');
     } finally {
       setLoading(false);
     }
+  };
+
+  const fmtTime = (iso) => {
+    if (!iso) return '—';
+    try { return new Date(iso).toLocaleString(); } catch { return iso; }
   };
 
   if (!auth) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="max-w-sm w-full space-y-4">
-          <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
+          <button onClick={onBack} className="text-white/60 hover:text-white" data-testid="admin-back">← Back</button>
           <h2 className="text-2xl font-bold text-white text-center">Admin Panel</h2>
           <GlassInput
             type="password"
@@ -1385,7 +1399,7 @@ const AdminPanel = ({ onBack }) => {
             placeholder="Password"
             data-testid="admin-password"
           />
-          <GlassButton variant="solid" className="w-full" onClick={handleLogin}>
+          <GlassButton variant="solid" className="w-full" onClick={handleLogin} data-testid="admin-login">
             Login
           </GlassButton>
         </div>
@@ -1393,29 +1407,131 @@ const AdminPanel = ({ onBack }) => {
     );
   }
 
+  const tabs = [
+    { id: 'conversations', label: `Conversations (${conversations.length})` },
+    { id: 'dumps', label: `Dumps (${dumps.length})` },
+    { id: 'subs', label: `Subscribers (${subs.length})` },
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col" data-testid="admin-panel">
       <GlassHeader className="flex items-center justify-between">
-        <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
-        <span className="text-white/80 font-medium">Conversations</span>
-        <div className="w-12" />
+        <button onClick={onBack} className="text-white/60 hover:text-white" data-testid="admin-back">← Back</button>
+        <span className="text-white/80 font-medium">Admin Panel</span>
+        <button onClick={loadAll} className="text-white/60 hover:text-white text-sm" data-testid="admin-refresh">Refresh</button>
       </GlassHeader>
+
+      <div className="px-6 pt-4">
+        <div className="flex gap-2 max-w-4xl mx-auto" data-testid="admin-tabs">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              data-testid={`admin-tab-${t.id}`}
+              className={`px-4 py-2 rounded-full text-sm transition-all ${
+                tab === t.id
+                  ? 'bg-white/15 text-white border border-white/20'
+                  : 'bg-white/5 text-white/60 hover:text-white border border-white/10'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex-1 overflow-y-auto p-6">
         <div className="max-w-4xl mx-auto space-y-4">
-          {loading ? (
-            <p className="text-white/50 text-center">Loading...</p>
-          ) : conversations.map((conv, idx) => (
-            <GlassCard key={idx} className="p-4">
-              <p className="text-white/50 text-sm mb-2">Session: {conv.session_id.slice(0, 8)}...</p>
-              <div className="space-y-2">
-                {conv.messages.slice(0, 5).map((msg, mIdx) => (
-                  <div key={mIdx} className={`text-sm ${msg.role === 'user' ? 'text-white/70' : 'text-white/50'}`}>
-                    <span className="font-medium">{msg.role}:</span> {msg.content.slice(0, 100)}...
-                  </div>
-                ))}
-              </div>
-            </GlassCard>
-          ))}
+          {loading && <p className="text-white/50 text-center">Loading...</p>}
+
+          {!loading && tab === 'conversations' && (
+            <>
+              {conversations.length === 0 ? (
+                <p className="text-white/40 text-center py-8" data-testid="admin-empty-conversations">
+                  No conversations yet.
+                </p>
+              ) : (
+                conversations.map((conv) => (
+                  <GlassCard key={conv.session_id} className="p-4" data-testid="admin-conversation">
+                    <div className="flex items-center justify-between mb-3">
+                      <p className="text-white/50 text-xs font-mono">
+                        Session: {conv.session_id.slice(0, 12)}…
+                      </p>
+                      <p className="text-white/40 text-xs">
+                        {conv.message_count} msgs · {fmtTime(conv.last_updated)}
+                      </p>
+                    </div>
+                    <div className="space-y-2 max-h-80 overflow-y-auto pr-2">
+                      {conv.messages.map((msg, mIdx) => (
+                        <div
+                          key={mIdx}
+                          className={`text-sm leading-relaxed ${
+                            msg.role === 'user' ? 'text-white/85' : 'text-white/55'
+                          }`}
+                        >
+                          <span className="font-medium uppercase text-[10px] tracking-wider mr-2">
+                            {msg.role}
+                            {msg.mode ? ` · ${msg.mode}` : ''}
+                          </span>
+                          <span className="whitespace-pre-wrap">{msg.content}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </GlassCard>
+                ))
+              )}
+            </>
+          )}
+
+          {!loading && tab === 'dumps' && (
+            <>
+              {dumps.length === 0 ? (
+                <p className="text-white/40 text-center py-8" data-testid="admin-empty-dumps">
+                  No dumps yet.
+                </p>
+              ) : (
+                dumps.map((d) => (
+                  <GlassCard key={d.id} className="p-4" data-testid="admin-dump">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-white/60 text-xs">
+                        {d.user_name || 'anonymous'}
+                      </p>
+                      <p className="text-white/40 text-xs">{fmtTime(d.timestamp)}</p>
+                    </div>
+                    <p className="text-white/85 whitespace-pre-wrap leading-relaxed">{d.content}</p>
+                  </GlassCard>
+                ))
+              )}
+            </>
+          )}
+
+          {!loading && tab === 'subs' && (
+            <>
+              {subs.length === 0 ? (
+                <p className="text-white/40 text-center py-8" data-testid="admin-empty-subs">
+                  No subscribers yet.
+                </p>
+              ) : (
+                subs.map((s) => (
+                  <GlassCard key={s.endpoint} className="p-4" data-testid="admin-sub">
+                    <div className="flex items-center justify-between mb-2">
+                      <p className="text-white/85 font-medium">{s.user_name || 'anonymous'}</p>
+                      <span className="text-xs px-2 py-1 rounded-full bg-white/10 text-white/70">
+                        {s.frequency}
+                      </span>
+                    </div>
+                    <p className="text-white/40 text-xs font-mono break-all">{s.endpoint}</p>
+                    <div className="grid grid-cols-2 gap-2 mt-3 text-xs text-white/50">
+                      <div>Last sent: {fmtTime(s.last_sent_at)}</div>
+                      <div>Next: {fmtTime(s.next_send_at)}</div>
+                      <div>Last letter: {fmtTime(s.last_letter_at)}</div>
+                      <div>Next letter: {fmtTime(s.next_letter_at)}</div>
+                    </div>
+                  </GlassCard>
+                ))
+              )}
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -458,6 +458,16 @@ async def admin_dumps():
     return {'dumps': items}
 
 
+@api_router.get("/admin/push-subs")
+async def admin_push_subs():
+    """Admin view of all push subscribers."""
+    subs = await db.push_subs.find(
+        {},
+        {'_id': 0, 'subscription': 0}  # hide raw subscription keys
+    ).sort('created_at', -1).to_list(500)
+    return {'subscribers': subs}
+
+
 # ========== Soft Notifications (Web Push) ==========
 @api_router.get("/push/vapid-public-key")
 async def get_vapid_public_key():

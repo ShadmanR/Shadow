@@ -1,15 +1,15 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
-// New biophilic, low-saturation dark mode themes
+// New biophilic, low-saturation dark mode themes with Aurora effects
 export const themes = {
   quietRoom: {
     name: 'The Quiet Room',
     description: 'Grounded & restful',
     icon: '🌿',
     colors: {
-      bg: '#1A1D1C',
-      surface: '#232726',
-      surfaceHighlight: '#2D3130',
+      bg: '#0A0A0C',
+      surface: 'rgba(255, 255, 255, 0.05)',
+      surfaceHighlight: 'rgba(255, 255, 255, 0.08)',
       accent: '#8CA595',
       accentGlow: '#9DB5A6',
       accentMuted: 'rgba(140, 165, 149, 0.25)',
@@ -25,9 +25,9 @@ export const themes = {
     description: 'Deeply comforting',
     icon: '🧸',
     colors: {
-      bg: '#1F1B1A',
-      surface: '#2A2423',
-      surfaceHighlight: '#352E2C',
+      bg: '#0A0A0C',
+      surface: 'rgba(255, 255, 255, 0.05)',
+      surfaceHighlight: 'rgba(255, 255, 255, 0.08)',
       accent: '#C08479',
       accentGlow: '#D19589',
       accentMuted: 'rgba(192, 132, 121, 0.25)',
@@ -43,9 +43,9 @@ export const themes = {
     description: 'Cheerful golden hour',
     icon: '🌅',
     colors: {
-      bg: '#211B24',
-      surface: '#2B232E',
-      surfaceHighlight: '#362D3A',
+      bg: '#0A0A0C',
+      surface: 'rgba(255, 255, 255, 0.05)',
+      surfaceHighlight: 'rgba(255, 255, 255, 0.08)',
       accent: '#E8A598',
       accentGlow: '#F6D365',
       accentMuted: 'rgba(232, 165, 152, 0.25)',

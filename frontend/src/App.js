@@ -1,908 +1,650 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { MessageCircleHeart, CloudRain, Sun, Sparkles, History, Send, Download, Palette } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Send, Menu, X, History, Sparkles, Heart, MessageCircle, Wind } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { ThemeProvider, useTheme, themes } from './ThemeContext';
+import ShadowCharacter from './components/ShadowCharacter';
+import AuroraBackground from './components/AuroraBackground';
+import { GlassCard, GlassButton, GlassInput, GlassTextarea, ShadowBubble, UserBubble, GlassHeader, GlassInputBar } from './components/GlassUI';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-// Register Service Worker for PWA
+// Register Service Worker
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/service-worker.js')
-      .then((registration) => {
-        console.log('SW registered:', registration.scope);
-      })
-      .catch((error) => {
-        console.log('SW registration failed:', error);
-      });
+    navigator.serviceWorker.register('/service-worker.js').catch(() => {});
   });
 }
 
-// Theme Selector Component
-const ThemeSelector = ({ isOpen, onClose }) => {
-  const { currentTheme, setTheme, enableAutoTheme, manualOverride } = useTheme();
+// Typing Indicator
+const TypingIndicator = () => (
+  <motion.div 
+    className="flex gap-1.5 px-4 py-2"
+    initial={{ opacity: 0 }}
+    animate={{ opacity: 1 }}
+  >
+    {[0, 1, 2].map(i => (
+      <motion.span
+        key={i}
+        className="w-2 h-2 rounded-full bg-white/40"
+        animate={{ opacity: [0.3, 1, 0.3] }}
+        transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
+      />
+    ))}
+  </motion.div>
+);
+
+// Streaming Chat Bubble
+const StreamingBubble = ({ text, isComplete }) => {
+  const [displayText, setDisplayText] = useState('');
   
-  if (!isOpen) return null;
-  
+  useEffect(() => {
+    if (text) {
+      const words = text.split(' ');
+      let idx = 0;
+      setDisplayText('');
+      const interval = setInterval(() => {
+        if (idx < words.length) {
+          setDisplayText(words.slice(0, idx + 1).join(' '));
+          idx++;
+        } else {
+          clearInterval(interval);
+        }
+      }, 50);
+      return () => clearInterval(interval);
+    }
+  }, [text]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
-      <div 
-        className="relative w-full max-w-md mx-4 mb-6 rounded-3xl p-6 theme-transition"
-        style={{ backgroundColor: 'var(--theme-surface)' }}
-        onClick={e => e.stopPropagation()}
-      >
-        <h3 className="font-heading font-bold text-xl mb-2 text-center" style={{ color: 'var(--theme-text)' }}>
-          Choose Your Vibe
-        </h3>
-        <p className="text-center text-sm mb-4" style={{ color: 'var(--theme-text-muted)' }}>
-          {manualOverride ? 'Manual mode' : 'Auto-switching by mood'}
-        </p>
-        
-        {manualOverride && (
-          <button
-            onClick={() => {
-              enableAutoTheme();
-              onClose();
-            }}
-            className="w-full mb-4 py-2 rounded-xl text-sm font-medium transition-all"
-            style={{ 
-              backgroundColor: 'var(--theme-accent-muted)',
-              color: 'var(--theme-accent)'
-            }}
-          >
-            Enable auto theme switching
-          </button>
-        )}
-        
-        <div className="space-y-3">
-          {Object.entries(themes).map(([key, t]) => (
-            <button
-              key={key}
-              onClick={() => {
-                setTheme(key);
-                onClose();
-              }}
-              data-testid={`theme-${key}`}
-              className={`w-full flex items-center gap-4 p-4 rounded-2xl transition-all duration-300 ${
-                currentTheme === key 
-                  ? 'ring-2' 
-                  : 'hover:scale-[1.02]'
-              }`}
-              style={{ 
-                backgroundColor: t.colors.surface,
-                borderColor: currentTheme === key ? t.colors.accent : 'transparent',
-                ringColor: currentTheme === key ? t.colors.accent : 'transparent'
-              }}
-            >
-              <div 
-                className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl"
-                style={{ backgroundColor: t.colors.surfaceHighlight }}
-              >
-                {t.icon}
-              </div>
-              <div className="flex-1 text-left">
-                <p className="font-bold" style={{ color: t.colors.text }}>{t.name}</p>
-                <p className="text-sm" style={{ color: t.colors.textSecondary }}>{t.description}</p>
-              </div>
-              <div 
-                className="w-6 h-6 rounded-full"
-                style={{ backgroundColor: t.colors.accent }}
-              />
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
+    <ShadowBubble>
+      {displayText}
+      {!isComplete && <span className="inline-block w-0.5 h-4 bg-white/50 ml-1 animate-pulse" />}
+    </ShadowBubble>
   );
 };
 
-// Theme Toggle Button
-const ThemeToggleButton = ({ onClick }) => {
-  const { theme } = useTheme();
-  
+// Side Menu
+const SideMenu = ({ isOpen, onClose, onNavigate, currentPage }) => (
+  <AnimatePresence>
+    {isOpen && (
+      <>
+        <motion.div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+        />
+        <motion.div
+          className="fixed top-0 left-0 h-full w-72 z-50 backdrop-blur-2xl bg-black/40 border-r border-white/10"
+          initial={{ x: -300 }}
+          animate={{ x: 0 }}
+          exit={{ x: -300 }}
+          transition={{ type: 'spring', damping: 25 }}
+        >
+          <div className="p-6">
+            <div className="flex items-center justify-between mb-8">
+              <h2 className="text-xl font-bold text-white">Shadow</h2>
+              <button onClick={onClose} className="text-white/60 hover:text-white">
+                <X size={24} />
+              </button>
+            </div>
+            
+            <nav className="space-y-2">
+              {[
+                { id: 'home', label: 'Home', icon: MessageCircle },
+                { id: 'story', label: 'Our Story', icon: History },
+                { id: 'breathe', label: 'Breathe with Me', icon: Wind },
+              ].map(item => (
+                <button
+                  key={item.id}
+                  onClick={() => { onNavigate(item.id); onClose(); }}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                    currentPage === item.id 
+                      ? 'bg-white/10 text-white' 
+                      : 'text-white/60 hover:bg-white/5 hover:text-white'
+                  }`}
+                >
+                  <item.icon size={20} />
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="mt-8 pt-6 border-t border-white/10">
+              <p className="text-white/40 text-sm">Theme Settings</p>
+              <div className="mt-4 space-y-2">
+                {Object.entries(themes).map(([key, theme]) => (
+                  <ThemeOption key={key} themeKey={key} theme={theme} onClose={onClose} />
+                ))}
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </>
+    )}
+  </AnimatePresence>
+);
+
+const ThemeOption = ({ themeKey, theme, onClose }) => {
+  const { currentTheme, setTheme } = useTheme();
   return (
     <button
-      onClick={onClick}
-      data-testid="theme-toggle-button"
-      className="fixed top-4 right-4 z-40 p-3 rounded-full theme-transition theme-glow"
-      style={{ 
-        backgroundColor: 'var(--theme-surface)',
-        color: 'var(--theme-accent)'
-      }}
+      onClick={() => { setTheme(themeKey); }}
+      className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg transition-all text-sm ${
+        currentTheme === themeKey 
+          ? 'bg-white/10 text-white' 
+          : 'text-white/50 hover:bg-white/5'
+      }`}
     >
-      <Palette className="w-5 h-5" />
+      <span>{theme.icon}</span>
+      <span>{theme.name}</span>
     </button>
   );
 };
 
-const TypingIndicator = () => (
-  <div 
-    className="flex items-center gap-2 px-5 py-3 rounded-2xl rounded-tl-sm backdrop-blur-md max-w-[85%] theme-transition"
-    style={{ 
-      background: `linear-gradient(to bottom right, var(--theme-accent-muted), var(--theme-surface))`,
-      borderColor: 'var(--theme-accent-muted)'
-    }}
-  >
-    <div className="typing-indicator flex gap-1">
-      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-    </div>
-  </div>
-);
+// Onboarding Component
+const Onboarding = ({ onComplete }) => {
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState('');
 
-const ChatBubble = ({ message, isUser, isStreaming = false }) => {
-  const [displayedText, setDisplayedText] = useState(isStreaming ? '' : message);
-  
+  const messages = [
+    "Hey there... *waves shyly*",
+    "I'm Shadow. I've been waiting for someone like you.",
+    "What should I call you?"
+  ];
+
   useEffect(() => {
-    if (isStreaming && message) {
-      const words = message.split(' ');
-      let currentIndex = 0;
-      setDisplayedText('');
-      
-      const interval = setInterval(() => {
-        if (currentIndex < words.length) {
-          setDisplayedText(words.slice(0, currentIndex + 1).join(' '));
-          currentIndex++;
-        } else {
-          clearInterval(interval);
-        }
-      }, 40);
-      
-      return () => clearInterval(interval);
-    } else {
-      setDisplayedText(message);
+    if (step < messages.length - 1) {
+      const timer = setTimeout(() => setStep(s => s + 1), 2000);
+      return () => clearTimeout(timer);
     }
-  }, [message, isStreaming]);
-  
+  }, [step]);
+
+  const handleSubmit = () => {
+    if (name.trim()) {
+      localStorage.setItem('shadow-user-name', name.trim());
+      onComplete(name.trim());
+    }
+  };
+
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`} data-testid={isUser ? 'user-message-bubble' : 'shadow-message-bubble'}>
-      <div 
-        className={`rounded-2xl px-5 py-3 max-w-[85%] shadow-md theme-transition ${
-          isUser ? 'rounded-tr-sm' : 'rounded-tl-sm backdrop-blur-md'
-        }`}
-        style={isUser ? {
-          backgroundColor: 'var(--theme-surface-highlight)',
-          color: 'var(--theme-text)'
-        } : {
-          background: `linear-gradient(to bottom right, var(--theme-accent-muted), var(--theme-surface))`,
-          borderWidth: '1px',
-          borderColor: 'var(--theme-accent-muted)',
-          color: 'var(--theme-text)'
-        }}
+    <div className="min-h-screen flex flex-col items-center justify-center p-6">
+      <motion.div
+        initial={{ scale: 0, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ delay: 0.3, type: 'spring' }}
       >
-        <p className="text-base leading-relaxed whitespace-pre-wrap">
-          {displayedText}
-          {isStreaming && displayedText !== message && (
-            <span className="inline-block w-2 h-4 ml-1 animate-pulse" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-          )}
-        </p>
+        <ShadowCharacter emotion="happy" size="xl" />
+      </motion.div>
+
+      <div className="mt-8 space-y-4 max-w-sm w-full">
+        <AnimatePresence mode="wait">
+          {messages.slice(0, step + 1).map((msg, idx) => (
+            <motion.div
+              key={idx}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="text-center"
+            >
+              <ShadowBubble className="inline-block">{msg}</ShadowBubble>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+
+        {step >= messages.length - 1 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 }}
+            className="space-y-4 mt-8"
+          >
+            <GlassInput
+              type="text"
+              value={name}
+              onChange={e => setName(e.target.value)}
+              placeholder="Your name..."
+              onKeyPress={e => e.key === 'Enter' && handleSubmit()}
+              data-testid="onboarding-name-input"
+            />
+            <GlassButton 
+              variant="solid" 
+              className="w-full"
+              onClick={handleSubmit}
+              disabled={!name.trim()}
+              data-testid="onboarding-submit"
+            >
+              That's me!
+            </GlassButton>
+          </motion.div>
+        )}
       </div>
     </div>
   );
 };
 
-const FeatureCard = ({ icon: Icon, title, onClick, gradient = false }) => {
-  const { theme } = useTheme();
-  
-  return (
-    <div 
-      onClick={onClick}
-      data-testid={`feature-card-${title.toLowerCase().replace(/\s+/g, '-')}`}
-      className={`group relative overflow-hidden hover:-translate-y-0.5 transition-all duration-300 rounded-3xl p-6 cursor-pointer theme-transition ${
-        gradient ? 'text-white' : ''
-      }`}
-      style={gradient ? {
-        background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))`,
-        boxShadow: `0 10px 40px -10px var(--theme-shadow)`
-      } : {
-        backgroundColor: 'var(--theme-surface)',
-        borderWidth: '1px',
-        borderColor: 'var(--theme-accent-muted)'
-      }}
-    >
-      <div className="flex flex-col items-center text-center gap-3">
-        <Icon 
-          className="w-8 h-8" 
-          style={{ color: gradient ? 'white' : 'var(--theme-accent)' }}
-        />
-        <h3 
-          className="font-heading font-bold text-lg"
-          style={{ color: gradient ? 'white' : 'var(--theme-text)' }}
-        >
-          {title}
-        </h3>
-      </div>
-    </div>
-  );
-};
-
-const HomePage = ({ onNavigate, onQuickChat }) => {
+// Main Home Page
+const HomePage = ({ onNavigate, userName }) => {
   const [input, setInput] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [installPrompt, setInstallPrompt] = useState(null);
-  const [showInstallBanner, setShowInstallBanner] = useState(false);
+  const [emotion, setEmotion] = useState('neutral');
   const { setThemeByMode } = useTheme();
 
-  // Set theme for home page
   useEffect(() => {
     setThemeByMode('home');
   }, []);
 
-  // Listen for PWA install prompt
-  useEffect(() => {
-    const handler = (e) => {
-      e.preventDefault();
-      setInstallPrompt(e);
-      // Show install banner if not already installed
-      if (!window.matchMedia('(display-mode: standalone)').matches) {
-        setShowInstallBanner(true);
-      }
-    };
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
-  }, []);
-
-  const handleInstall = async () => {
-    if (!installPrompt) return;
-    installPrompt.prompt();
-    const { outcome } = await installPrompt.userChoice;
-    if (outcome === 'accepted') {
-      setShowInstallBanner(false);
-      toast.success('Shadow is now installed!');
+  const handleFeatureClick = (feature) => {
+    if (feature === 'sad') {
+      setEmotion('comforting');
+      setTimeout(() => onNavigate('sad-flow'), 500);
+    } else if (feature === 'share') {
+      setEmotion('excited');
+      setTimeout(() => onNavigate('share'), 500);
+    } else if (feature === 'great') {
+      setEmotion('happy');
+      setTimeout(() => onNavigate('remind-great'), 500);
+    } else if (feature === 'roast') {
+      setEmotion('excited');
+      setTimeout(() => onNavigate('roast'), 500);
     }
-    setInstallPrompt(null);
   };
 
-  const handleSend = async () => {
-    if (!input.trim() || loading) return;
-    
-    const message = input.trim();
+  const handleSendMessage = async () => {
+    if (!input.trim()) return;
+    onNavigate('chat', { initialMessage: input.trim() });
     setInput('');
-    setLoading(true);
-    
-    try {
-      const res = await axios.post(`${API}/chat`, { message, mode: 'chat' });
-      onQuickChat(message, res.data.response, res.data.session_id);
-    } catch (error) {
-      console.error('Chat error:', error);
-      toast.error('Something went wrong. Please try again.');
-      setLoading(false);
-    }
   };
 
   return (
-    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="home-page">
-      {/* Install Banner */}
-      {showInstallBanner && (
-        <div 
-          className="backdrop-blur-xl px-4 py-3 flex items-center justify-between theme-transition"
-          style={{ backgroundColor: 'var(--theme-accent)', color: 'white' }}
+    <div className="min-h-screen flex flex-col" data-testid="home-page">
+      {/* Main Content - Centered Character */}
+      <div className="flex-1 flex flex-col items-center justify-center px-6 pb-32">
+        <motion.div
+          initial={{ scale: 0.8, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: 'spring', damping: 20 }}
         >
-          <div className="flex items-center gap-3">
-            <Download className="w-5 h-5" />
-            <span className="text-sm font-medium">Install Shadow on your device</span>
-          </div>
-          <div className="flex gap-2">
-            <button 
-              onClick={() => setShowInstallBanner(false)}
-              className="text-white/70 text-sm hover:text-white"
-            >
-              Later
-            </button>
-            <button 
-              onClick={handleInstall}
-              data-testid="install-app-button"
-              className="px-4 py-1.5 rounded-full text-sm font-bold transition-colors"
-              style={{ backgroundColor: 'var(--theme-bg)', color: 'var(--theme-accent)' }}
-            >
-              Install
-            </button>
-          </div>
-        </div>
-      )}
-      
-      <div className="flex-1 overflow-y-auto px-6 py-8 pb-32">
-        <div className="max-w-md mx-auto">
-          {/* Header */}
-          <div className="text-center mb-12 mt-8">
-            <div className="mb-6 flex justify-center">
-              <div 
-                className="w-24 h-24 rounded-full flex items-center justify-center animate-pulse-slow theme-transition theme-glow"
-                style={{ background: `linear-gradient(to bottom right, var(--theme-accent), var(--theme-accent-glow))` }}
-                data-testid="shadow-avatar"
-              >
-                <MessageCircleHeart className="w-12 h-12 text-white" />
-              </div>
-            </div>
-            <h1 className="font-heading font-bold text-4xl md:text-5xl mb-3" style={{ color: 'var(--theme-text)' }}>Shadow</h1>
-            <p style={{ color: 'var(--theme-text-secondary)' }}>Your emotional best friend</p>
-          </div>
+          <ShadowCharacter emotion={emotion} size="xl" />
+        </motion.div>
 
-          {/* Feature Grid */}
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <FeatureCard 
-              icon={CloudRain} 
-              title="I'm Sad" 
-              onClick={() => onNavigate('sad-flow')}
-              gradient={true}
-            />
-            <FeatureCard 
-              icon={Sun} 
-              title="Remind Me I'm Great" 
-              onClick={() => onNavigate('remind-great')}
-            />
-            <FeatureCard 
-              icon={Sparkles} 
-              title="Roast Me" 
-              onClick={() => onNavigate('roast')}
-            />
-            <FeatureCard 
-              icon={MessageCircleHeart} 
-              title="I Want to Share Something!" 
-              onClick={() => onNavigate('share')}
-            />
-          </div>
+        <motion.p
+          className="text-white/60 mt-4 text-center"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.3 }}
+        >
+          Hey {userName}... how are you feeling?
+        </motion.p>
 
-          {/* Our Story Button */}
-          <button 
-            onClick={() => onNavigate('story')}
-            data-testid="our-story-button"
-            className="w-full transition-all rounded-full px-6 py-3 theme-transition"
-            style={{ 
-              backgroundColor: 'var(--theme-surface)',
-              color: 'var(--theme-text)',
-              borderWidth: '1px',
-              borderColor: 'var(--theme-accent-muted)'
-            }}
+        {/* Quick Action Buttons */}
+        <motion.div 
+          className="flex flex-wrap justify-center gap-3 mt-8 max-w-md"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.5 }}
+        >
+          <GlassButton 
+            onClick={() => handleFeatureClick('sad')}
+            data-testid="btn-sad"
+            className="flex items-center gap-2"
           >
-            <History className="inline w-5 h-5 mr-2" style={{ color: 'var(--theme-accent)' }} />
-            Our Story
-          </button>
-        </div>
+            <Heart size={18} /> I'm Sad
+          </GlassButton>
+          <GlassButton 
+            onClick={() => handleFeatureClick('share')}
+            data-testid="btn-share"
+            className="flex items-center gap-2"
+          >
+            <Sparkles size={18} /> Share Something!
+          </GlassButton>
+          <GlassButton 
+            onClick={() => handleFeatureClick('great')}
+            data-testid="btn-great"
+          >
+            Remind Me I'm Great
+          </GlassButton>
+          <GlassButton 
+            onClick={() => handleFeatureClick('roast')}
+            data-testid="btn-roast"
+          >
+            Roast Me
+          </GlassButton>
+        </motion.div>
       </div>
 
-      {/* Fixed Bottom Chat Input */}
-      <div 
-        className="fixed bottom-0 left-0 right-0 backdrop-blur-2xl px-6 py-4 z-40 theme-transition"
-        style={{ 
-          backgroundColor: 'var(--theme-bg)',
-          borderTopWidth: '1px',
-          borderColor: 'var(--theme-accent-muted)'
-        }}
-      >
-        <div className="max-w-md mx-auto flex gap-3">
-          <input
+      {/* Bottom Input Bar */}
+      <GlassInputBar className="fixed bottom-0 left-0 right-0">
+        <div className="max-w-lg mx-auto flex gap-3">
+          <GlassInput
             type="text"
             value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
+            onChange={e => setInput(e.target.value)}
+            onKeyPress={e => e.key === 'Enter' && handleSendMessage()}
             placeholder="Talk to Shadow..."
-            disabled={loading}
-            data-testid="home-chat-input"
-            className="flex-1 rounded-full py-4 px-6 shadow-inner disabled:opacity-50 theme-transition"
-            style={{
-              backgroundColor: 'var(--theme-surface)',
-              color: 'var(--theme-text)',
-              borderWidth: '1px',
-              borderColor: 'var(--theme-accent-muted)'
-            }}
+            data-testid="home-input"
           />
-          <button 
-            onClick={handleSend}
-            disabled={loading || !input.trim()}
-            data-testid="home-chat-send"
-            className="text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100 theme-transition"
-            style={{ background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))` }}
+          <GlassButton 
+            variant="solid"
+            onClick={handleSendMessage}
+            disabled={!input.trim()}
+            data-testid="home-send"
+            className="px-4"
           >
-            {loading ? (
-              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-            ) : (
-              <Send className="w-5 h-5" />
-            )}
-          </button>
+            <Send size={20} />
+          </GlassButton>
         </div>
-      </div>
+      </GlassInputBar>
     </div>
   );
 };
 
-const SadFlowPage = ({ onBack, onOpenChat }) => {
+// Sad Flow Page
+const SadFlowPage = ({ onBack, onNavigate }) => {
   const [step, setStep] = useState('choose');
-  const [choice, setChoice] = useState(null);
-  const [message, setMessage] = useState('');
   const [response, setResponse] = useState('');
-  const [displayedResponse, setDisplayedResponse] = useState('');
   const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
   const [streaming, setStreaming] = useState(false);
-  const [sessionId, setSessionId] = useState(null);
-  const [followUpInput, setFollowUpInput] = useState('');
-  const [sendingFollowUp, setSendingFollowUp] = useState(false);
   const { setThemeByMode } = useTheme();
 
-  // Set Heavy Blanket theme for sad flow
   useEffect(() => {
     setThemeByMode('sad-flow');
   }, []);
 
-  // Streaming effect - display text word by word
-  useEffect(() => {
-    if (response && streaming) {
-      const words = response.split(' ');
-      let currentIndex = 0;
-      
-      const interval = setInterval(() => {
-        if (currentIndex < words.length) {
-          setDisplayedResponse(words.slice(0, currentIndex + 1).join(' '));
-          currentIndex++;
-        } else {
-          setStreaming(false);
-          clearInterval(interval);
-        }
-      }, 50); // 50ms per word for natural feel
-      
-      return () => clearInterval(interval);
-    }
-  }, [response, streaming]);
-
-  const handleChoice = async (selectedChoice) => {
-    setChoice(selectedChoice);
-    
-    // For "hold" mode, skip the button and directly get comfort
-    if (selectedChoice === 'hold') {
+  const handleChoice = async (choice) => {
+    if (choice === 'hold') {
       setStep('loading');
       setLoading(true);
       try {
-        const res = await axios.post(`${API}/sad-flow`, {
-          choice: 'hold',
-          message: "I'm feeling sad"
-        });
+        const res = await axios.post(`${API}/sad-flow`, { choice: 'hold', message: "I need comfort" });
         setResponse(res.data.response);
-        setDisplayedResponse('');
-        setSessionId(res.data.session_id);
         setStreaming(true);
         setStep('response');
-      } catch (error) {
-        console.error('Sad flow error:', error);
-        toast.error('Something went wrong. Please try again.');
+      } catch (e) {
+        toast.error('Something went wrong');
         setStep('choose');
       } finally {
         setLoading(false);
       }
     } else {
-      setStep('input');
+      setStep('talk');
     }
   };
 
-  const handleSubmit = async () => {
-    if (!message.trim() && choice === 'talk') return;
-    
+  const handleTalkSubmit = async () => {
+    if (!message.trim()) return;
     setLoading(true);
     try {
-      const res = await axios.post(`${API}/sad-flow`, {
-        choice,
-        message: message || "I'm feeling sad"
-      });
+      const res = await axios.post(`${API}/sad-flow`, { choice: 'talk', message });
       setResponse(res.data.response);
-      setDisplayedResponse('');
-      setSessionId(res.data.session_id);
       setStreaming(true);
       setStep('response');
-    } catch (error) {
-      console.error('Sad flow error:', error);
-      toast.error('Something went wrong. Please try again.');
+    } catch (e) {
+      toast.error('Something went wrong');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleFollowUp = async () => {
-    if (!followUpInput.trim() || sendingFollowUp) return;
-    
-    const userMessage = followUpInput.trim();
-    setSendingFollowUp(true);
-    
-    try {
-      // Open full chat with existing conversation
-      onOpenChat([
-        { role: 'user', content: choice === 'hold' ? "I'm feeling sad" : message },
-        { role: 'shadow', content: response },
-        { role: 'user', content: userMessage }
-      ], sessionId, 'sad_' + choice);
-    } catch (error) {
-      console.error('Follow up error:', error);
-      toast.error('Something went wrong');
-      setSendingFollowUp(false);
-    }
-  };
-
   return (
-    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="sad-flow-page">
-      <div className="flex-1 overflow-y-auto px-6 py-8">
-        <div className="max-w-md mx-auto">
-          <button 
-            onClick={onBack}
-            data-testid="back-button"
-            className="mb-6 transition-colors"
-            style={{ color: 'var(--theme-text-secondary)' }}
-          >
-            ← Back
-          </button>
+    <div className="min-h-screen flex flex-col" data-testid="sad-flow-page">
+      <GlassHeader className="flex items-center justify-between">
+        <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
+        <span className="text-white/80 font-medium">I'm here for you</span>
+        <div className="w-12" />
+      </GlassHeader>
 
+      <div className="flex-1 flex flex-col items-center justify-center px-6 pb-20">
+        <ShadowCharacter emotion={step === 'response' ? 'comforting' : 'sad'} size="large" />
+
+        <AnimatePresence mode="wait">
           {step === 'choose' && (
-            <div data-testid="sad-flow-choice-step">
-              <h2 className="font-heading font-bold text-3xl mb-6 text-center" style={{ color: 'var(--theme-text)' }}>I'm here for you</h2>
-              <p className="text-center mb-8" style={{ color: 'var(--theme-text-secondary)' }}>How would you like me to be here?</p>
-              
-              <div className="space-y-4">
-                <div 
-                  onClick={() => handleChoice('talk')}
-                  data-testid="sad-choice-talk"
-                  className="flex flex-col items-center justify-center rounded-3xl transition-all duration-300 p-8 cursor-pointer group theme-transition"
-                  style={{ 
-                    backgroundColor: 'var(--theme-surface)',
-                    borderWidth: '1px',
-                    borderColor: 'var(--theme-accent-muted)'
-                  }}
-                >
-                  <MessageCircleHeart className="w-12 h-12 mb-4 group-hover:scale-110 transition-transform" style={{ color: 'var(--theme-accent)' }} />
-                  <h3 className="font-heading font-bold text-xl mb-2" style={{ color: 'var(--theme-text)' }}>I want to talk about it</h3>
-                  <p className="text-sm text-center" style={{ color: 'var(--theme-text-secondary)' }}>Let's explore what you're feeling together</p>
-                </div>
+            <motion.div
+              key="choose"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="mt-8 space-y-4 max-w-sm w-full"
+            >
+              <GlassCard 
+                className="p-6 cursor-pointer text-center"
+                onClick={() => handleChoice('talk')}
+                data-testid="sad-choice-talk"
+              >
+                <MessageCircle className="w-10 h-10 mx-auto mb-3 text-white/70" />
+                <h3 className="text-white font-bold text-lg">I want to talk about it</h3>
+                <p className="text-white/50 text-sm mt-1">Let's explore together</p>
+              </GlassCard>
 
-                <div 
-                  onClick={() => handleChoice('hold')}
-                  data-testid="sad-choice-hold"
-                  className="flex flex-col items-center justify-center rounded-3xl transition-all duration-300 p-8 cursor-pointer group theme-transition"
-                  style={{ 
-                    backgroundColor: 'var(--theme-surface)',
-                    borderWidth: '1px',
-                    borderColor: 'var(--theme-accent-muted)'
-                  }}
-                >
-                  <CloudRain className="w-12 h-12 mb-4 group-hover:scale-110 transition-transform" style={{ color: 'var(--theme-accent)' }} />
-                  <h3 className="font-heading font-bold text-xl mb-2" style={{ color: 'var(--theme-text)' }}>Just hold me</h3>
-                  <p className="text-sm text-center" style={{ color: 'var(--theme-text-secondary)' }}>Pure comfort, no questions asked</p>
-                </div>
-              </div>
-            </div>
+              <GlassCard 
+                className="p-6 cursor-pointer text-center"
+                onClick={() => handleChoice('hold')}
+                data-testid="sad-choice-hold"
+              >
+                <Heart className="w-10 h-10 mx-auto mb-3 text-white/70" />
+                <h3 className="text-white font-bold text-lg">Just hold me</h3>
+                <p className="text-white/50 text-sm mt-1">No questions, just comfort</p>
+              </GlassCard>
+            </motion.div>
           )}
 
-          {step === 'input' && choice === 'talk' && (
-            <div data-testid="sad-flow-input-step">
-              <h2 className="font-heading font-bold text-3xl mb-6 text-center" style={{ color: 'var(--theme-text)' }}>Tell me what's going on</h2>
-              <textarea
+          {step === 'talk' && (
+            <motion.div
+              key="talk"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="mt-8 space-y-4 max-w-sm w-full"
+            >
+              <GlassTextarea
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                placeholder="Share as much or as little as you want..."
+                onChange={e => setMessage(e.target.value)}
+                placeholder="Share what's on your mind..."
+                rows={5}
                 data-testid="sad-talk-input"
-                className="w-full h-40 rounded-2xl py-4 px-6 resize-none mb-4 theme-transition"
-                style={{
-                  backgroundColor: 'var(--theme-surface)',
-                  color: 'var(--theme-text)',
-                  borderWidth: '1px',
-                  borderColor: 'var(--theme-accent-muted)'
-                }}
               />
-              <button 
-                onClick={handleSubmit}
-                disabled={loading}
-                data-testid="sad-flow-submit"
-                className="w-full text-white hover:-translate-y-0.5 transition-all duration-300 rounded-2xl py-4 font-bold disabled:opacity-50 theme-transition theme-glow"
-                style={{ background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))` }}
+              <GlassButton
+                variant="solid"
+                className="w-full"
+                onClick={handleTalkSubmit}
+                disabled={loading || !message.trim()}
+                data-testid="sad-talk-submit"
               >
-                {loading ? 'Shadow is listening...' : 'Send'}
-              </button>
-            </div>
+                {loading ? 'Listening...' : 'Share with Shadow'}
+              </GlassButton>
+            </motion.div>
           )}
 
           {step === 'loading' && (
-            <div data-testid="sad-flow-loading" className="text-center py-20">
-              <h2 className="font-heading font-bold text-3xl mb-8" style={{ color: 'var(--theme-text)' }}>Holding you close</h2>
-              <div className="flex justify-center mb-6">
-                <div 
-                  className="w-20 h-20 rounded-full flex items-center justify-center animate-pulse theme-glow"
-                  style={{ background: `linear-gradient(to bottom right, var(--theme-accent), var(--theme-accent-glow))` }}
-                >
-                  <MessageCircleHeart className="w-10 h-10 text-white" />
-                </div>
-              </div>
-              <div className="typing-indicator flex gap-2 justify-center">
-                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-              </div>
-            </div>
+            <motion.div
+              key="loading"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="mt-8 text-center"
+            >
+              <TypingIndicator />
+              <p className="text-white/50 mt-4">Shadow is here...</p>
+            </motion.div>
           )}
 
           {step === 'response' && (
-            <div data-testid="sad-flow-response">
-              <div 
-                className="rounded-3xl p-6 mb-6 backdrop-blur-md theme-transition"
-                style={{
-                  background: `linear-gradient(to bottom right, var(--theme-accent-muted), var(--theme-surface))`,
-                  borderWidth: '1px',
-                  borderColor: 'var(--theme-accent-muted)'
-                }}
-              >
-                <p className="text-base leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--theme-text)' }}>
-                  {streaming ? displayedResponse : response}
-                  {streaming && <span className="inline-block w-2 h-5 ml-1 animate-pulse" style={{ backgroundColor: 'var(--theme-accent)' }}></span>}
-                </p>
-              </div>
-              
-              {/* Soft input field - always visible */}
-              <div className="mb-4">
-                <div className="flex gap-3">
-                  <input
-                    type="text"
-                    value={followUpInput}
-                    onChange={(e) => setFollowUpInput(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && handleFollowUp()}
-                    data-testid="sad-flow-followup-input"
-                    className="flex-1 rounded-full py-3 px-5 theme-transition"
-                    style={{
-                      backgroundColor: 'var(--theme-surface)',
-                      color: 'var(--theme-text)',
-                      borderWidth: '1px',
-                      borderColor: 'var(--theme-accent-muted)'
-                    }}
-                  />
-                  <button 
-                    onClick={handleFollowUp}
-                    disabled={!followUpInput.trim() || sendingFollowUp}
-                    data-testid="sad-flow-followup-send"
-                    className="rounded-full p-3 transition-colors disabled:opacity-30 theme-transition"
-                    style={{ backgroundColor: 'var(--theme-surface)', color: 'var(--theme-accent)' }}
-                  >
-                    <Send className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-
-              <button 
+            <motion.div
+              key="response"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-8 space-y-4 max-w-sm w-full"
+            >
+              <StreamingBubble text={response} isComplete={!streaming} />
+              <GlassButton
+                variant="solid"
+                className="w-full mt-6"
                 onClick={onBack}
-                data-testid="sad-flow-done"
-                className="w-full hover:scale-105 transition-all duration-300 shadow-lg rounded-full font-bold py-4 theme-transition"
-                style={{ backgroundColor: 'var(--theme-text)', color: 'var(--theme-bg)' }}
+                data-testid="sad-done"
               >
-                Thank you
-              </button>
-            </div>
+                Thank you, Shadow
+              </GlassButton>
+            </motion.div>
           )}
-        </div>
+        </AnimatePresence>
       </div>
     </div>
   );
 };
 
-const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionId = null, initialPrompt = null }) => {
-  const [messages, setMessages] = useState(initialMessages);
+// Chat Page
+const ChatPage = ({ onBack, mode = 'chat', initialMessage = null }) => {
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [streamingIndex, setStreamingIndex] = useState(-1);
-  const [sessionId, setSessionId] = useState(initialSessionId);
+  const [emotion, setEmotion] = useState('neutral');
+  const [sessionId, setSessionId] = useState(null);
   const messagesEndRef = useRef(null);
-  const initialProcessed = useRef(false);
   const { setThemeByMode } = useTheme();
+  const initialized = useRef(false);
 
-  // Set theme based on chat mode
   useEffect(() => {
     setThemeByMode(mode);
   }, [mode]);
 
-  const scrollToBottom = () => {
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  }, [messages]);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, loading]);
-
-  useEffect(() => {
-    // Handle initial prompt (for Share mode)
-    if (initialPrompt && !initialProcessed.current) {
-      initialProcessed.current = true;
-      handleSend(initialPrompt);
+    if (initialMessage && !initialized.current) {
+      initialized.current = true;
+      handleSend(initialMessage);
     }
-    // Handle continuing conversation from sad flow
-    if (initialMessages.length > 0 && !initialProcessed.current) {
-      initialProcessed.current = true;
-      const lastMessage = initialMessages[initialMessages.length - 1];
-      if (lastMessage.role === 'user') {
-        // Need to get Shadow's response
-        continueConversation(lastMessage.content);
-      }
-    }
-  }, []);
-
-  const continueConversation = async (userMessage) => {
-    setLoading(true);
-    try {
-      const res = await axios.post(`${API}/chat`, {
-        message: userMessage,
-        mode,
-        session_id: sessionId
-      });
-      
-      if (!sessionId) setSessionId(res.data.session_id);
-      const newIndex = messages.length;
-      setMessages(prev => [...prev, { role: 'shadow', content: res.data.response }]);
-      setStreamingIndex(newIndex);
-      // Reset streaming after animation
-      setTimeout(() => setStreamingIndex(-1), res.data.response.split(' ').length * 50);
-    } catch (error) {
-      console.error('Continue conversation error:', error);
-      toast.error('Something went wrong');
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [initialMessage]);
 
   const handleSend = async (text = input) => {
     if (!text.trim()) return;
     
-    const userMessage = text.trim();
-    setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    const userMsg = text.trim();
+    setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
     setInput('');
     setLoading(true);
+    setEmotion('listening');
 
     try {
       const endpoint = mode === 'share' ? `${API}/share` : `${API}/chat`;
-      const payload = mode === 'share' 
-        ? { message: userMessage, session_id: sessionId }
-        : { message: userMessage, mode, session_id: sessionId };
-
-      const res = await axios.post(endpoint, payload);
+      const res = await axios.post(endpoint, { message: userMsg, mode, session_id: sessionId });
       
       if (!sessionId) setSessionId(res.data.session_id);
+      setMessages(prev => [...prev, { role: 'shadow', content: res.data.response, streaming: true }]);
+      setEmotion(mode === 'share' ? 'excited' : 'neutral');
       
-      const newIndex = messages.length + 1; // +1 because we added user message
-      setMessages(prev => [...prev, { role: 'shadow', content: res.data.response }]);
-      setStreamingIndex(newIndex);
-      // Reset streaming after animation
-      setTimeout(() => setStreamingIndex(-1), res.data.response.split(' ').length * 50);
-    } catch (error) {
-      console.error('Chat error:', error);
-      toast.error('Something went wrong. Please try again.');
+      // Mark as done streaming after delay
+      setTimeout(() => {
+        setMessages(prev => prev.map((m, i) => 
+          i === prev.length - 1 ? { ...m, streaming: false } : m
+        ));
+      }, res.data.response.split(' ').length * 60);
+    } catch (e) {
+      toast.error('Something went wrong');
+      setEmotion('sad');
     } finally {
       setLoading(false);
     }
   };
 
   const getTitle = () => {
-    if (mode === 'share') return "Let's hear it! 👀";
-    if (mode === 'great') return "You're Amazing";
-    if (mode === 'roast') return "Roast Mode 🔥";
-    return 'Chat with Shadow';
+    if (mode === 'share') return "Spill the tea! ☕";
+    return "Chat with Shadow";
   };
 
   return (
-    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="chat-page">
-      <div 
-        className="backdrop-blur-2xl px-6 py-4 flex items-center justify-between theme-transition"
-        style={{ backgroundColor: 'var(--theme-surface)', borderBottomWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
-      >
-        <button 
-          onClick={onBack}
-          data-testid="chat-back-button"
-          className="transition-colors"
-          style={{ color: 'var(--theme-text-secondary)' }}
-        >
-          ← Back
-        </button>
-        <h2 className="font-heading font-bold text-xl" style={{ color: 'var(--theme-text)' }}>{getTitle()}</h2>
-        <div className="w-8"></div>
+    <div className="min-h-screen flex flex-col" data-testid="chat-page">
+      <GlassHeader className="flex items-center justify-between">
+        <button onClick={onBack} className="text-white/60 hover:text-white" data-testid="chat-back">← Back</button>
+        <span className="text-white/80 font-medium">{getTitle()}</span>
+        <div className="w-12" />
+      </GlassHeader>
+
+      {/* Shadow Character - Fixed at top */}
+      <div className="flex justify-center py-4">
+        <ShadowCharacter emotion={emotion} size="medium" />
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-6" data-testid="chat-messages">
-        <div className="max-w-2xl mx-auto">
-          {messages.length === 0 && !loading && (
-            <div className="text-center mt-20" style={{ color: 'var(--theme-text-secondary)' }}>
-              <MessageCircleHeart className="w-16 h-16 mx-auto mb-4 opacity-50" />
-              <p>{mode === 'share' ? 'Spill the tea! I\'m all ears 🎉' : 'Start a conversation...'}</p>
+      {/* Messages */}
+      <div className="flex-1 overflow-y-auto px-6 pb-24" data-testid="chat-messages">
+        <div className="max-w-lg mx-auto space-y-4">
+          {messages.map((msg, idx) => (
+            <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              {msg.role === 'user' ? (
+                <UserBubble>{msg.content}</UserBubble>
+              ) : msg.streaming ? (
+                <StreamingBubble text={msg.content} isComplete={false} />
+              ) : (
+                <ShadowBubble>{msg.content}</ShadowBubble>
+              )}
+            </div>
+          ))}
+          {loading && (
+            <div className="flex justify-start">
+              <ShadowBubble><TypingIndicator /></ShadowBubble>
             </div>
           )}
-          
-          {messages.map((msg, idx) => (
-            <ChatBubble 
-              key={idx} 
-              message={msg.content} 
-              isUser={msg.role === 'user'} 
-              isStreaming={idx === streamingIndex}
-            />
-          ))}
-          
-          {loading && <TypingIndicator />}
-          
           <div ref={messagesEndRef} />
         </div>
       </div>
 
-      <div 
-        className="backdrop-blur-2xl px-6 py-4 theme-transition"
-        style={{ backgroundColor: 'var(--theme-surface)', borderTopWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
-      >
-        <div className="max-w-2xl mx-auto flex gap-3">
-          <input
-            type="text"
+      {/* Input Bar */}
+      <GlassInputBar className="fixed bottom-0 left-0 right-0">
+        <div className="max-w-lg mx-auto flex gap-3">
+          <GlassInput
             value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
-            placeholder={mode === 'share' ? "What happened?! Tell me everything!" : "Type your message..."}
+            onChange={e => setInput(e.target.value)}
+            onKeyPress={e => e.key === 'Enter' && handleSend()}
+            placeholder={mode === 'share' ? "What happened?!" : "Type a message..."}
             data-testid="chat-input"
-            className="flex-1 rounded-full py-4 px-6 shadow-inner theme-transition"
-            style={{
-              backgroundColor: 'var(--theme-surface-highlight)',
-              color: 'var(--theme-text)',
-              borderWidth: '1px',
-              borderColor: 'var(--theme-accent-muted)'
-            }}
           />
-          <button 
+          <GlassButton
+            variant="solid"
             onClick={() => handleSend()}
             disabled={loading || !input.trim()}
-            data-testid="chat-send-button"
-            className="text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100 theme-transition"
-            style={{ background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))` }}
+            data-testid="chat-send"
+            className="px-4"
           >
-            <Send className="w-5 h-5" />
-          </button>
+            <Send size={20} />
+          </GlassButton>
         </div>
-      </div>
+      </GlassInputBar>
     </div>
   );
 };
 
+// Feature Chat (Remind Great / Roast)
 const FeatureChatPage = ({ onBack, featureType }) => {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(true);
-  const [streamingIndex, setStreamingIndex] = useState(-1);
+  const [emotion, setEmotion] = useState('happy');
   const [sessionId, setSessionId] = useState(null);
   const messagesEndRef = useRef(null);
   const { setThemeByMode } = useTheme();
 
-  // Set Warm Lamp theme for positive features
   useEffect(() => {
     setThemeByMode(featureType);
-  }, [featureType]);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages, loading]);
-
-  useEffect(() => {
-    // Fetch initial feature response
-    fetchFeatureResponse();
+    fetchInitial();
   }, []);
 
-  const fetchFeatureResponse = async () => {
+  const fetchInitial = async () => {
     try {
       const endpoint = featureType === 'great' ? `${API}/remind-great` : `${API}/roast`;
       const res = await axios.get(endpoint);
-      
-      const initialUserMsg = featureType === 'great' 
-        ? "Remind me why I'm great" 
-        : "Roast me (but make it loving)";
-      
+      const userMsg = featureType === 'great' ? "Remind me why I'm great" : "Roast me!";
       setMessages([
-        { role: 'user', content: initialUserMsg },
-        { role: 'shadow', content: res.data.response }
+        { role: 'user', content: userMsg },
+        { role: 'shadow', content: res.data.response, streaming: true }
       ]);
-      setStreamingIndex(1); // Stream the shadow response (index 1)
-      setSessionId(res.data.session_id || null);
-      // Reset streaming after animation
-      setTimeout(() => setStreamingIndex(-1), res.data.response.split(' ').length * 50);
-    } catch (error) {
-      console.error('Feature response error:', error);
+      setEmotion(featureType === 'great' ? 'happy' : 'excited');
+      setTimeout(() => {
+        setMessages(prev => prev.map((m, i) => i === 1 ? { ...m, streaming: false } : m));
+      }, res.data.response.split(' ').length * 60);
+    } catch (e) {
       toast.error('Something went wrong');
     } finally {
       setLoading(false);
@@ -911,186 +653,212 @@ const FeatureChatPage = ({ onBack, featureType }) => {
 
   const handleSend = async () => {
     if (!input.trim() || loading) return;
-    
-    const userMessage = input.trim();
-    setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    const userMsg = input.trim();
+    setMessages(prev => [...prev, { role: 'user', content: userMsg }]);
     setInput('');
     setLoading(true);
 
     try {
-      const res = await axios.post(`${API}/chat`, {
-        message: userMessage,
-        mode: featureType,
-        session_id: sessionId
-      });
-      
+      const res = await axios.post(`${API}/chat`, { message: userMsg, mode: featureType, session_id: sessionId });
       if (!sessionId) setSessionId(res.data.session_id);
-      const newIndex = messages.length + 1;
-      setMessages(prev => [...prev, { role: 'shadow', content: res.data.response }]);
-      setStreamingIndex(newIndex);
-      setTimeout(() => setStreamingIndex(-1), res.data.response.split(' ').length * 50);
-    } catch (error) {
-      console.error('Chat error:', error);
+      setMessages(prev => [...prev, { role: 'shadow', content: res.data.response, streaming: true }]);
+      setTimeout(() => {
+        setMessages(prev => prev.map((m, i) => i === prev.length - 1 ? { ...m, streaming: false } : m));
+      }, res.data.response.split(' ').length * 60);
+    } catch (e) {
       toast.error('Something went wrong');
     } finally {
       setLoading(false);
     }
   };
 
-  const getTitle = () => {
-    return featureType === 'great' ? "You're Amazing ✨" : "Roast Mode 🔥";
-  };
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
 
   return (
-    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="feature-chat-page">
-      <div 
-        className="backdrop-blur-2xl px-6 py-4 flex items-center justify-between theme-transition"
-        style={{ backgroundColor: 'var(--theme-surface)', borderBottomWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
-      >
-        <button 
-          onClick={onBack}
-          data-testid="feature-chat-back-button"
-          className="transition-colors"
-          style={{ color: 'var(--theme-text-secondary)' }}
-        >
-          ← Back
-        </button>
-        <h2 className="font-heading font-bold text-xl" style={{ color: 'var(--theme-text)' }}>{getTitle()}</h2>
-        <div className="w-8"></div>
+    <div className="min-h-screen flex flex-col" data-testid="feature-chat-page">
+      <GlassHeader className="flex items-center justify-between">
+        <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
+        <span className="text-white/80 font-medium">
+          {featureType === 'great' ? "You're Amazing ✨" : "Roast Mode 🔥"}
+        </span>
+        <div className="w-12" />
+      </GlassHeader>
+
+      <div className="flex justify-center py-4">
+        <ShadowCharacter emotion={emotion} size="medium" />
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-6" data-testid="feature-chat-messages">
-        <div className="max-w-2xl mx-auto">
-          {messages.length === 0 && loading && (
-            <div className="text-center mt-20" style={{ color: 'var(--theme-text-secondary)' }}>
-              <div className="typing-indicator flex gap-1 justify-center">
-                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
-              </div>
-              <p className="mt-4">Shadow is thinking...</p>
-            </div>
-          )}
-          
+      <div className="flex-1 overflow-y-auto px-6 pb-24">
+        <div className="max-w-lg mx-auto space-y-4">
           {messages.map((msg, idx) => (
-            <ChatBubble 
-              key={idx} 
-              message={msg.content} 
-              isUser={msg.role === 'user'} 
-              isStreaming={idx === streamingIndex}
-            />
+            <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              {msg.role === 'user' ? (
+                <UserBubble>{msg.content}</UserBubble>
+              ) : msg.streaming ? (
+                <StreamingBubble text={msg.content} isComplete={false} />
+              ) : (
+                <ShadowBubble>{msg.content}</ShadowBubble>
+              )}
+            </div>
           ))}
-          
-          {loading && messages.length > 0 && <TypingIndicator />}
-          
           <div ref={messagesEndRef} />
         </div>
       </div>
 
-      <div 
-        className="backdrop-blur-2xl px-6 py-4 theme-transition"
-        style={{ backgroundColor: 'var(--theme-surface)', borderTopWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
-      >
-        <div className="max-w-2xl mx-auto flex gap-3">
-          <input
-            type="text"
+      <GlassInputBar className="fixed bottom-0 left-0 right-0">
+        <div className="max-w-lg mx-auto flex gap-3">
+          <GlassInput
             value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
+            onChange={e => setInput(e.target.value)}
+            onKeyPress={e => e.key === 'Enter' && handleSend()}
             placeholder="Reply to Shadow..."
-            data-testid="feature-chat-input"
-            className="flex-1 rounded-full py-4 px-6 shadow-inner theme-transition"
-            style={{
-              backgroundColor: 'var(--theme-surface-highlight)',
-              color: 'var(--theme-text)',
-              borderWidth: '1px',
-              borderColor: 'var(--theme-accent-muted)'
-            }}
+            data-testid="feature-input"
           />
-          <button 
+          <GlassButton
+            variant="solid"
             onClick={handleSend}
             disabled={loading || !input.trim()}
-            data-testid="feature-chat-send-button"
-            className="text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100 theme-transition"
-            style={{ background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))` }}
+            className="px-4"
           >
-            <Send className="w-5 h-5" />
-          </button>
+            <Send size={20} />
+          </GlassButton>
         </div>
+      </GlassInputBar>
+    </div>
+  );
+};
+
+// Breathe with Shadow
+const BreathePage = ({ onBack }) => {
+  const [phase, setPhase] = useState('inhale');
+  const [count, setCount] = useState(4);
+  const [isActive, setIsActive] = useState(false);
+
+  useEffect(() => {
+    if (!isActive) return;
+    
+    const phases = [
+      { name: 'inhale', duration: 4 },
+      { name: 'hold', duration: 4 },
+      { name: 'exhale', duration: 6 }
+    ];
+    
+    let phaseIdx = 0;
+    let countdown = phases[0].duration;
+    
+    const interval = setInterval(() => {
+      countdown--;
+      setCount(countdown);
+      
+      if (countdown <= 0) {
+        phaseIdx = (phaseIdx + 1) % phases.length;
+        setPhase(phases[phaseIdx].name);
+        countdown = phases[phaseIdx].duration;
+        setCount(countdown);
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [isActive]);
+
+  return (
+    <div className="min-h-screen flex flex-col" data-testid="breathe-page">
+      <GlassHeader className="flex items-center justify-between">
+        <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
+        <span className="text-white/80 font-medium">Breathe with Shadow</span>
+        <div className="w-12" />
+      </GlassHeader>
+
+      <div className="flex-1 flex flex-col items-center justify-center px-6">
+        <motion.div
+          animate={{
+            scale: phase === 'inhale' ? 1.15 : phase === 'exhale' ? 0.9 : 1
+          }}
+          transition={{ duration: phase === 'exhale' ? 6 : 4, ease: 'easeInOut' }}
+        >
+          <ShadowCharacter emotion="comforting" size="xl" isBreathing={isActive} />
+        </motion.div>
+
+        <motion.div
+          className="mt-8 text-center"
+          animate={{ opacity: [0.5, 1, 0.5] }}
+          transition={{ duration: 2, repeat: Infinity }}
+        >
+          <p className="text-3xl font-light text-white/80 capitalize">{phase}</p>
+          <p className="text-6xl font-bold text-white mt-2">{count}</p>
+        </motion.div>
+
+        <GlassButton
+          variant={isActive ? 'default' : 'solid'}
+          className="mt-12"
+          size="lg"
+          onClick={() => setIsActive(!isActive)}
+        >
+          {isActive ? 'Stop' : 'Start Breathing'}
+        </GlassButton>
       </div>
     </div>
   );
 };
 
+// Our Story Page
 const OurStoryPage = ({ onBack }) => {
   const [memories, setMemories] = useState([]);
   const [loading, setLoading] = useState(true);
   const { setThemeByMode } = useTheme();
 
-  // Set Quiet Room theme for story
   useEffect(() => {
     setThemeByMode('story');
+    fetchMemories();
   }, []);
 
-  useEffect(() => {
-    const fetchStory = async () => {
-      try {
-        const res = await axios.get(`${API}/story`);
-        setMemories(res.data.memories);
-      } catch (error) {
-        console.error('Story fetch error:', error);
-        toast.error('Could not load memories');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStory();
-  }, []);
+  const fetchMemories = async () => {
+    try {
+      const res = await axios.get(`${API}/story`);
+      setMemories(res.data.memories);
+    } catch (e) {
+      toast.error('Could not load memories');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="our-story-page">
-      <div 
-        className="backdrop-blur-2xl px-6 py-4 flex items-center justify-between theme-transition"
-        style={{ backgroundColor: 'var(--theme-surface)', borderBottomWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
-      >
-        <button 
-          onClick={onBack}
-          data-testid="story-back-button"
-          className="transition-colors"
-          style={{ color: 'var(--theme-text-secondary)' }}
-        >
-          ← Back
-        </button>
-        <h2 className="font-heading font-bold text-xl" style={{ color: 'var(--theme-text)' }}>Our Story</h2>
-        <div className="w-8"></div>
+    <div className="min-h-screen flex flex-col" data-testid="story-page">
+      <GlassHeader className="flex items-center justify-between">
+        <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
+        <span className="text-white/80 font-medium">Our Story</span>
+        <div className="w-12" />
+      </GlassHeader>
+
+      <div className="flex justify-center py-6">
+        <ShadowCharacter emotion="happy" size="medium" />
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-8">
-        <div className="max-w-md mx-auto">
+      <div className="flex-1 overflow-y-auto px-6 pb-8">
+        <div className="max-w-md mx-auto space-y-4">
           {loading ? (
-            <div className="text-center mt-20" style={{ color: 'var(--theme-text-secondary)' }}>Loading memories...</div>
+            <p className="text-center text-white/50">Loading memories...</p>
           ) : memories.length === 0 ? (
-            <div className="text-center mt-20" style={{ color: 'var(--theme-text-secondary)' }}>
-              <History className="w-16 h-16 mx-auto mb-4 opacity-50" />
-              <p>No memories yet. Let's create some together.</p>
-            </div>
+            <GlassCard className="p-6 text-center">
+              <History className="w-12 h-12 mx-auto mb-3 text-white/30" />
+              <p className="text-white/50">No memories yet. Let's create some together.</p>
+            </GlassCard>
           ) : (
-            <div className="space-y-6">
-              {memories.map((memory, idx) => (
-                <div 
-                  key={idx}
-                  data-testid={`memory-${idx}`}
-                  className="rounded-3xl p-6 backdrop-blur-sm theme-transition"
-                  style={{
-                    backgroundColor: 'var(--theme-surface)',
-                    borderWidth: '1px',
-                    borderColor: 'var(--theme-accent-muted)'
-                  }}
-                >
-                  <p className="leading-relaxed" style={{ color: 'var(--theme-text)' }}>{memory}</p>
-                </div>
-              ))}
-            </div>
+            memories.map((memory, idx) => (
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: idx * 0.1 }}
+              >
+                <GlassCard className="p-5">
+                  <p className="text-white/80 leading-relaxed">{memory}</p>
+                </GlassCard>
+              </motion.div>
+            ))
           )}
         </div>
       </div>
@@ -1098,8 +866,9 @@ const OurStoryPage = ({ onBack }) => {
   );
 };
 
+// Admin Panel
 const AdminPanel = ({ onBack }) => {
-  const [authenticated, setAuthenticated] = useState(false);
+  const [auth, setAuth] = useState(false);
   const [password, setPassword] = useState('');
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -1107,9 +876,9 @@ const AdminPanel = ({ onBack }) => {
   const handleLogin = async () => {
     try {
       await axios.post(`${API}/admin/login`, { password });
-      setAuthenticated(true);
+      setAuth(true);
       loadConversations();
-    } catch (error) {
+    } catch (e) {
       toast.error('Invalid password');
     }
   };
@@ -1119,161 +888,146 @@ const AdminPanel = ({ onBack }) => {
     try {
       const res = await axios.get(`${API}/admin/conversations`);
       setConversations(res.data.conversations);
-    } catch (error) {
-      console.error('Load conversations error:', error);
-      toast.error('Failed to load conversations');
+    } catch (e) {
+      toast.error('Failed to load');
     } finally {
       setLoading(false);
     }
   };
 
-  if (!authenticated) {
+  if (!auth) {
     return (
-      <div className="min-h-screen bg-[#020617] flex items-center justify-center px-6" data-testid="admin-login">
-        <div className="max-w-md w-full">
-          <button 
-            onClick={onBack}
-            className="text-slate-400 hover:text-slate-100 mb-6 transition-colors"
-          >
-            ← Back
-          </button>
-          <h2 className="font-heading font-bold text-3xl text-slate-50 mb-6 text-center">Admin Panel</h2>
-          <input
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="max-w-sm w-full space-y-4">
+          <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
+          <h2 className="text-2xl font-bold text-white text-center">Admin Panel</h2>
+          <GlassInput
             type="password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && handleLogin()}
-            placeholder="Enter password"
-            data-testid="admin-password-input"
-            className="w-full bg-slate-900/80 border border-slate-700 focus:ring-1 focus:ring-purple-500/50 placeholder:text-slate-600 text-slate-200 rounded-full py-4 px-6 mb-4"
+            onChange={e => setPassword(e.target.value)}
+            onKeyPress={e => e.key === 'Enter' && handleLogin()}
+            placeholder="Password"
+            data-testid="admin-password"
           />
-          <button 
-            onClick={handleLogin}
-            data-testid="admin-login-button"
-            className="w-full bg-slate-100 text-slate-900 hover:bg-white hover:scale-105 transition-all duration-300 shadow-lg rounded-full font-bold py-4"
-          >
+          <GlassButton variant="solid" className="w-full" onClick={handleLogin}>
             Login
-          </button>
+          </GlassButton>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#020617] flex flex-col" data-testid="admin-panel">
-      <div className="bg-slate-900/80 backdrop-blur-2xl border-b border-white/10 px-6 py-4 flex items-center justify-between">
-        <button 
-          onClick={onBack}
-          data-testid="admin-back-button"
-          className="text-slate-400 hover:text-slate-100 transition-colors"
-        >
-          ← Back
-        </button>
-        <h2 className="font-heading font-bold text-xl text-slate-50">All Conversations</h2>
-        <div className="w-8"></div>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-6 py-8">
-        <div className="max-w-4xl mx-auto">
+    <div className="min-h-screen flex flex-col">
+      <GlassHeader className="flex items-center justify-between">
+        <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
+        <span className="text-white/80 font-medium">Conversations</span>
+        <div className="w-12" />
+      </GlassHeader>
+      <div className="flex-1 overflow-y-auto p-6">
+        <div className="max-w-4xl mx-auto space-y-4">
           {loading ? (
-            <div className="text-center text-slate-400 mt-20">Loading conversations...</div>
-          ) : conversations.length === 0 ? (
-            <div className="text-center text-slate-400 mt-20">No conversations yet.</div>
-          ) : (
-            <div className="space-y-6">
-              {conversations.map((conv, idx) => (
-                <div key={idx} className="bg-slate-900/40 border border-slate-800/60 rounded-3xl p-6">
-                  <div className="mb-4">
-                    <p className="text-slate-400 text-sm">Session: {conv.session_id}</p>
-                    <p className="text-slate-500 text-xs">Messages: {conv.message_count}</p>
+            <p className="text-white/50 text-center">Loading...</p>
+          ) : conversations.map((conv, idx) => (
+            <GlassCard key={idx} className="p-4">
+              <p className="text-white/50 text-sm mb-2">Session: {conv.session_id.slice(0, 8)}...</p>
+              <div className="space-y-2">
+                {conv.messages.slice(0, 5).map((msg, mIdx) => (
+                  <div key={mIdx} className={`text-sm ${msg.role === 'user' ? 'text-white/70' : 'text-white/50'}`}>
+                    <span className="font-medium">{msg.role}:</span> {msg.content.slice(0, 100)}...
                   </div>
-                  <div className="space-y-3">
-                    {conv.messages.map((msg, mIdx) => (
-                      <div key={mIdx} className={`p-3 rounded-lg ${msg.role === 'user' ? 'bg-slate-800/50' : 'bg-indigo-900/20'}`}>
-                        <p className="text-slate-400 text-xs mb-1">{msg.role}</p>
-                        <p className="text-slate-200 text-sm">{msg.content}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            </GlassCard>
+          ))}
         </div>
       </div>
     </div>
   );
 };
 
+// Main App
 function AppContent() {
-  const [currentPage, setCurrentPage] = useState('home');
-  const [chatContext, setChatContext] = useState({ messages: [], sessionId: null, mode: 'chat' });
-  const [showThemeSelector, setShowThemeSelector] = useState(false);
+  const [page, setPage] = useState('loading');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [userName, setUserName] = useState('');
+  const [chatProps, setChatProps] = useState({});
 
-  const handleNavigate = (page) => {
-    setCurrentPage(page);
-  };
-
-  const handleBack = () => {
-    setCurrentPage('home');
-    setChatContext({ messages: [], sessionId: null, mode: 'chat' });
-  };
-
-  const handleQuickChat = (userMessage, shadowResponse, sessionId) => {
-    setChatContext({
-      messages: [
-        { role: 'user', content: userMessage },
-        { role: 'shadow', content: shadowResponse }
-      ],
-      sessionId,
-      mode: 'chat'
-    });
-    setCurrentPage('chat');
-  };
-
-  const handleOpenChatFromSadFlow = (messages, sessionId, mode) => {
-    setChatContext({ messages, sessionId, mode });
-    setCurrentPage('chat');
-  };
-
-  // Check for admin route
   useEffect(() => {
+    const savedName = localStorage.getItem('shadow-user-name');
+    if (savedName) {
+      setUserName(savedName);
+      setPage('home');
+    } else {
+      setPage('onboarding');
+    }
+
+    // Check for admin route
     if (window.location.pathname === '/admin-shadow') {
-      setCurrentPage('admin');
+      setPage('admin');
     }
   }, []);
 
+  const handleNavigate = (newPage, props = {}) => {
+    setChatProps(props);
+    setPage(newPage);
+  };
+
+  const handleBack = () => {
+    setPage('home');
+    setChatProps({});
+  };
+
+  const handleOnboardingComplete = (name) => {
+    setUserName(name);
+    setPage('home');
+  };
+
   return (
-    <div className="App">
+    <AuroraBackground>
       <Toaster position="top-center" richColors />
       
-      {/* Theme Toggle Button - show on all pages except admin */}
-      {currentPage !== 'admin' && (
-        <ThemeToggleButton onClick={() => setShowThemeSelector(true)} />
+      {/* Menu Button */}
+      {page !== 'onboarding' && page !== 'admin' && page !== 'loading' && (
+        <button
+          onClick={() => setMenuOpen(true)}
+          className="fixed top-4 left-4 z-30 p-3 rounded-full bg-white/5 backdrop-blur-md border border-white/10 text-white/70 hover:text-white transition-all"
+          data-testid="menu-button"
+        >
+          <Menu size={20} />
+        </button>
       )}
-      
-      {/* Theme Selector Modal */}
-      <ThemeSelector 
-        isOpen={showThemeSelector} 
-        onClose={() => setShowThemeSelector(false)} 
+
+      <SideMenu 
+        isOpen={menuOpen} 
+        onClose={() => setMenuOpen(false)}
+        onNavigate={handleNavigate}
+        currentPage={page}
       />
-      
-      {currentPage === 'home' && <HomePage onNavigate={handleNavigate} onQuickChat={handleQuickChat} />}
-      {currentPage === 'sad-flow' && <SadFlowPage onBack={handleBack} onOpenChat={handleOpenChatFromSadFlow} />}
-      {currentPage === 'chat' && (
-        <ChatPage 
-          onBack={handleBack} 
-          mode={chatContext.mode} 
-          initialMessages={chatContext.messages}
-          initialSessionId={chatContext.sessionId}
-        />
-      )}
-      {currentPage === 'share' && <ChatPage onBack={handleBack} mode="share" initialPrompt="Ooh, spill it! What happened?! 👀" />}
-      {currentPage === 'remind-great' && <FeatureChatPage onBack={handleBack} featureType="great" />}
-      {currentPage === 'roast' && <FeatureChatPage onBack={handleBack} featureType="roast" />}
-      {currentPage === 'story' && <OurStoryPage onBack={handleBack} />}
-      {currentPage === 'admin' && <AdminPanel onBack={handleBack} />}
-    </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={page}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3 }}
+          className="h-full"
+        >
+          {page === 'loading' && <div className="min-h-screen" />}
+          {page === 'onboarding' && <Onboarding onComplete={handleOnboardingComplete} />}
+          {page === 'home' && <HomePage onNavigate={handleNavigate} userName={userName} />}
+          {page === 'sad-flow' && <SadFlowPage onBack={handleBack} onNavigate={handleNavigate} />}
+          {page === 'chat' && <ChatPage onBack={handleBack} mode="chat" initialMessage={chatProps.initialMessage} />}
+          {page === 'share' && <ChatPage onBack={handleBack} mode="share" />}
+          {page === 'remind-great' && <FeatureChatPage onBack={handleBack} featureType="great" />}
+          {page === 'roast' && <FeatureChatPage onBack={handleBack} featureType="roast" />}
+          {page === 'story' && <OurStoryPage onBack={handleBack} />}
+          {page === 'breathe' && <BreathePage onBack={handleBack} />}
+          {page === 'admin' && <AdminPanel onBack={handleBack} />}
+        </motion.div>
+      </AnimatePresence>
+    </AuroraBackground>
   );
 }
 

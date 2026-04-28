@@ -4,9 +4,9 @@
 
 :root {
   /* The Quiet Room - Default */
-  --theme-bg: #1A1D1C;
-  --theme-surface: #232726;
-  --theme-surface-highlight: #2D3130;
+  --theme-bg: #0A0A0C;
+  --theme-surface: rgba(255, 255, 255, 0.05);
+  --theme-surface-highlight: rgba(255, 255, 255, 0.08);
   --theme-accent: #8CA595;
   --theme-accent-glow: #9DB5A6;
   --theme-accent-muted: rgba(140, 165, 149, 0.25);

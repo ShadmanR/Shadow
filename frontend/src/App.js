@@ -386,7 +386,7 @@ const HomePage = ({ onNavigate, userName }) => {
             data-testid="btn-share"
             className="flex items-center gap-2"
           >
-            <Sparkles size={18} /> I wanna share something
+            <Sparkles size={18} /> I wanna share some goss
           </GlassButton>
           <GlassButton 
             onClick={() => handleFeatureClick('great')}

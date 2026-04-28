@@ -248,6 +248,9 @@ const HomePage = ({ onNavigate, userName }) => {
     } else if (feature === 'roast') {
       setEmotion('excited');
       setTimeout(() => onNavigate('roast'), 500);
+    } else if (feature === 'breathe') {
+      setEmotion('comforting');
+      setTimeout(() => onNavigate('breathe'), 500);
     }
   };
 
@@ -310,6 +313,13 @@ const HomePage = ({ onNavigate, userName }) => {
             data-testid="btn-roast"
           >
             Roast Me
+          </GlassButton>
+          <GlassButton 
+            onClick={() => handleFeatureClick('breathe')}
+            data-testid="btn-breathe"
+            className="flex items-center gap-2"
+          >
+            <Wind size={18} /> Breathe with me
           </GlassButton>
         </motion.div>
       </div>
@@ -392,8 +402,21 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
         setLoading(false);
       }
     } else {
+      // "I want to talk about it" → first ask if they want to breathe
+      setStep('breathe-prompt');
+    }
+  };
+
+  const handleBreathePrompt = (wantsToBreathe) => {
+    if (wantsToBreathe) {
+      setStep('breathing');
+    } else {
       setStep('emotions');
     }
+  };
+
+  const handleBreathingComplete = () => {
+    setStep('emotions');
   };
 
   const handleEmotionSelect = async (emotion) => {
@@ -456,7 +479,7 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
         <div className="w-12" />
       </GlassHeader>
 
-      {step !== 'chat' && (
+      {step !== 'chat' && step !== 'breathing' && (
         <div className="flex-1 flex flex-col items-center justify-center px-6 pb-20 overflow-y-auto min-h-0">
           <ShadowCharacter emotion={step === 'response' ? 'comforting' : 'sad'} size="large" />
 
@@ -488,6 +511,47 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
                   <h3 className="text-white font-bold text-lg">Just hold me</h3>
                   <p className="text-white/50 text-sm mt-1">No questions, just comfort</p>
                 </GlassCard>
+              </motion.div>
+            )}
+
+            {step === 'breathe-prompt' && (
+              <motion.div
+                key="breathe-prompt"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -20 }}
+                className="mt-8 space-y-5 max-w-sm w-full"
+              >
+                <div className="text-center">
+                  <p className="text-white/80 text-lg font-medium leading-relaxed">
+                    Before we dive in...
+                  </p>
+                  <p className="text-white/60 mt-2">
+                    Do you want to breathe with me first?
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <GlassCard
+                    className="p-5 cursor-pointer text-center"
+                    onClick={() => handleBreathePrompt(true)}
+                    data-testid="breathe-prompt-yes"
+                  >
+                    <Wind className="w-8 h-8 mx-auto mb-2 text-white/70" />
+                    <h3 className="text-white font-bold">Yes</h3>
+                    <p className="text-white/50 text-xs mt-1">Let's breathe</p>
+                  </GlassCard>
+
+                  <GlassCard
+                    className="p-5 cursor-pointer text-center"
+                    onClick={() => handleBreathePrompt(false)}
+                    data-testid="breathe-prompt-no"
+                  >
+                    <MessageCircle className="w-8 h-8 mx-auto mb-2 text-white/70" />
+                    <h3 className="text-white font-bold">No</h3>
+                    <p className="text-white/50 text-xs mt-1">Skip ahead</p>
+                  </GlassCard>
+                </div>
               </motion.div>
             )}
 
@@ -529,6 +593,14 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
             )}
           </AnimatePresence>
         </div>
+      )}
+
+      {step === 'breathing' && (
+        <BreathePage
+          onBack={() => setStep('breathe-prompt')}
+          onComplete={handleBreathingComplete}
+          inline
+        />
       )}
 
       {step === 'chat' && (
@@ -828,73 +900,126 @@ const FeatureChatPage = ({ onBack, featureType }) => {
 };
 
 // Breathe with Shadow
-const BreathePage = ({ onBack }) => {
+const BreathePage = ({ onBack, onComplete, inline = false }) => {
   const [phase, setPhase] = useState('inhale');
   const [count, setCount] = useState(4);
   const [isActive, setIsActive] = useState(false);
+  const [cycles, setCycles] = useState(0);
+  const { setThemeByMode } = useTheme();
+
+  useEffect(() => {
+    if (!inline) setThemeByMode('home');
+  }, [inline]);
 
   useEffect(() => {
     if (!isActive) return;
-    
+
     const phases = [
       { name: 'inhale', duration: 4 },
       { name: 'hold', duration: 4 },
       { name: 'exhale', duration: 6 }
     ];
-    
+
     let phaseIdx = 0;
     let countdown = phases[0].duration;
-    
+    setPhase(phases[0].name);
+    setCount(countdown);
+
     const interval = setInterval(() => {
       countdown--;
       setCount(countdown);
-      
+
       if (countdown <= 0) {
         phaseIdx = (phaseIdx + 1) % phases.length;
         setPhase(phases[phaseIdx].name);
         countdown = phases[phaseIdx].duration;
         setCount(countdown);
+        if (phaseIdx === 0) setCycles(c => c + 1);
       }
     }, 1000);
 
     return () => clearInterval(interval);
   }, [isActive]);
 
+  const phaseLabel = {
+    inhale: 'Breathe in',
+    hold: 'Hold',
+    exhale: 'Let it go'
+  }[phase];
+
+  const targetScale = phase === 'inhale' ? 1.25 : phase === 'exhale' ? 0.85 : 1.1;
+  const phaseDuration = phase === 'exhale' ? 6 : phase === 'hold' ? 4 : 4;
+
   return (
-    <div className="min-h-screen flex flex-col" data-testid="breathe-page">
-      <GlassHeader className="flex items-center justify-between">
-        <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
+    <div className={`${inline ? 'fixed inset-0 z-30' : 'min-h-screen'} flex flex-col`} data-testid="breathe-page">
+      <GlassHeader className="flex items-center justify-between shrink-0">
+        <button onClick={onBack} className="text-white/60 hover:text-white" data-testid="breathe-back">← Back</button>
         <span className="text-white/80 font-medium">Breathe with Shadow</span>
         <div className="w-12" />
       </GlassHeader>
 
-      <div className="flex-1 flex flex-col items-center justify-center px-6">
-        <motion.div
-          animate={{
-            scale: phase === 'inhale' ? 1.15 : phase === 'exhale' ? 0.9 : 1
-          }}
-          transition={{ duration: phase === 'exhale' ? 6 : 4, ease: 'easeInOut' }}
-        >
-          <ShadowCharacter emotion="comforting" size="xl" isBreathing={isActive} />
-        </motion.div>
+      <div className="flex-1 flex flex-col items-center justify-center px-6 py-8">
+        {/* Soft halo behind shadow that pulses with breath */}
+        <div className="relative flex items-center justify-center">
+          <motion.div
+            className="absolute rounded-full"
+            style={{
+              width: 320,
+              height: 320,
+              background: 'radial-gradient(circle, var(--theme-accent-muted) 0%, transparent 70%)',
+              filter: 'blur(24px)',
+            }}
+            animate={{
+              scale: isActive ? targetScale : 1,
+              opacity: isActive ? [0.6, 0.9, 0.6] : 0.4,
+            }}
+            transition={{
+              scale: { duration: phaseDuration, ease: 'easeInOut' },
+              opacity: { duration: 3, repeat: Infinity, ease: 'easeInOut' },
+            }}
+          />
+          <motion.div
+            animate={{ scale: isActive ? targetScale : 1 }}
+            transition={{ duration: phaseDuration, ease: 'easeInOut' }}
+          >
+            <ShadowCharacter emotion="comforting" size="xl" />
+          </motion.div>
+        </div>
 
         <motion.div
-          className="mt-8 text-center"
-          animate={{ opacity: [0.5, 1, 0.5] }}
-          transition={{ duration: 2, repeat: Infinity }}
+          key={phase}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mt-10 text-center"
         >
-          <p className="text-3xl font-light text-white/80 capitalize">{phase}</p>
-          <p className="text-6xl font-bold text-white mt-2">{count}</p>
+          <p className="text-2xl font-light text-white/80">{isActive ? phaseLabel : 'Ready when you are'}</p>
+          <p className="text-5xl font-bold text-white mt-2 tabular-nums">
+            {isActive ? count : '·'}
+          </p>
+          {isActive && cycles > 0 && (
+            <p className="text-white/40 text-sm mt-3">{cycles} {cycles === 1 ? 'cycle' : 'cycles'} done</p>
+          )}
         </motion.div>
 
-        <GlassButton
-          variant={isActive ? 'default' : 'solid'}
-          className="mt-12"
-          size="lg"
-          onClick={() => setIsActive(!isActive)}
-        >
-          {isActive ? 'Stop' : 'Start Breathing'}
-        </GlassButton>
+        <div className="mt-10 flex flex-col gap-3 w-full max-w-xs">
+          <GlassButton
+            variant={isActive ? 'default' : 'solid'}
+            onClick={() => setIsActive(!isActive)}
+            data-testid="breathe-toggle"
+          >
+            {isActive ? 'Pause' : cycles > 0 ? 'Resume' : 'Start breathing'}
+          </GlassButton>
+
+          {inline && (
+            <GlassButton
+              variant="default"
+              onClick={() => { setIsActive(false); onComplete && onComplete(); }}
+              data-testid="breathe-im-ready"
+            >
+              I'm ready to talk
+            </GlassButton>
+          )}
+        </div>
       </div>
     </div>
   );

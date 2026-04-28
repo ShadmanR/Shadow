@@ -340,13 +340,23 @@ const HomePage = ({ onNavigate, userName }) => {
   );
 };
 
+// Emotional states for "I want to talk" flow
+const emotionalStates = [
+  { id: 'foggy', emoji: '🌫️', label: 'Foggy', message: "I'm feeling foggy and unclear" },
+  { id: 'overwhelmed', emoji: '🔥', label: 'Overwhelmed', message: "I'm feeling overwhelmed" },
+  { id: 'numb', emoji: '😶', label: 'Numb', message: "I'm feeling numb" },
+  { id: 'sad', emoji: '🌧️', label: 'Sad', message: "I'm feeling sad" },
+  { id: 'frustrated', emoji: '😤', label: 'Frustrated', message: "I'm feeling frustrated" },
+  { id: 'okay', emoji: '✨', label: 'Actually okay', message: "Actually, I think I'm okay" },
+];
+
 // Sad Flow Page
 const SadFlowPage = ({ onBack, onNavigate }) => {
   const [step, setStep] = useState('choose');
   const [messages, setMessages] = useState([]);
-  const [response, setResponse] = useState('');
+  const [selectedEmotion, setSelectedEmotion] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [additionalText, setAdditionalText] = useState('');
   const [input, setInput] = useState('');
   const [sessionId, setSessionId] = useState(null);
   const [streamingIdx, setStreamingIdx] = useState(-1);
@@ -382,17 +392,23 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
         setLoading(false);
       }
     } else {
-      setStep('talk');
+      setStep('emotions');
     }
   };
 
-  const handleTalkSubmit = async () => {
-    if (!message.trim()) return;
+  const handleEmotionSelect = async (emotion) => {
+    setSelectedEmotion(emotion);
+    setStep('loading');
     setLoading(true);
+    
+    const fullMessage = additionalText.trim() 
+      ? `${emotion.message}. ${additionalText.trim()}`
+      : emotion.message;
+    
     try {
-      const res = await axios.post(`${API}/sad-flow`, { choice: 'talk', message });
+      const res = await axios.post(`${API}/sad-flow`, { choice: 'talk', message: fullMessage });
       setMessages([
-        { role: 'user', content: message },
+        { role: 'user', content: `${emotion.emoji} ${emotion.label}` },
         { role: 'shadow', content: res.data.response }
       ]);
       setSessionId(res.data.session_id);
@@ -401,6 +417,7 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
       setTimeout(() => setStreamingIdx(-1), res.data.response.split(' ').length * 60);
     } catch (e) {
       toast.error('Something went wrong');
+      setStep('emotions');
     } finally {
       setLoading(false);
     }
@@ -474,30 +491,28 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
               </motion.div>
             )}
 
-            {step === 'talk' && (
+            {step === 'emotions' && (
               <motion.div
-                key="talk"
+                key="emotions"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
-                className="mt-8 space-y-4 max-w-sm w-full"
+                className="mt-6 w-full max-w-sm"
               >
-                <GlassTextarea
-                  value={message}
-                  onChange={e => setMessage(e.target.value)}
-                  placeholder="Share what's on your mind..."
-                  rows={5}
-                  data-testid="sad-talk-input"
-                />
-                <GlassButton
-                  variant="solid"
-                  className="w-full"
-                  onClick={handleTalkSubmit}
-                  disabled={loading || !message.trim()}
-                  data-testid="sad-talk-submit"
-                >
-                  {loading ? 'Listening...' : 'Share with Shadow'}
-                </GlassButton>
+                <p className="text-white/60 text-center mb-6">How are you feeling?</p>
+                <div className="grid grid-cols-2 gap-3">
+                  {emotionalStates.map((emotion) => (
+                    <GlassCard
+                      key={emotion.id}
+                      className="p-4 cursor-pointer text-center"
+                      onClick={() => handleEmotionSelect(emotion)}
+                      data-testid={`emotion-${emotion.id}`}
+                    >
+                      <span className="text-3xl mb-2 block">{emotion.emoji}</span>
+                      <span className="text-white/80 text-sm font-medium">{emotion.label}</span>
+                    </GlassCard>
+                  ))}
+                </div>
               </motion.div>
             )}
 

@@ -653,7 +653,7 @@ async def _notification_tick():
                 letter = _pick_letter(used)
                 payload = {
                     'type': 'letter',
-                    'title': 'Shadow wrote you a letter',
+                    'title': 'Shadow has a letter for you',
                     'body': 'Tap to read it 🖤',
                     'letter': {'title': letter['title'], 'body': letter['body']},
                 }

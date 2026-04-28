@@ -290,14 +290,14 @@ const HomePage = ({ onNavigate, userName }) => {
             data-testid="btn-sad"
             className="flex items-center gap-2"
           >
-            <Heart size={18} /> I'm Sad
+            <Heart size={18} /> I'm a bit off
           </GlassButton>
           <GlassButton 
             onClick={() => handleFeatureClick('share')}
             data-testid="btn-share"
             className="flex items-center gap-2"
           >
-            <Sparkles size={18} /> Share Something!
+            <Sparkles size={18} /> I wanna share something
           </GlassButton>
           <GlassButton 
             onClick={() => handleFeatureClick('great')}

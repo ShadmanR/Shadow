@@ -2,17 +2,76 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --theme-bg: #0D1117;
+  --theme-surface: #161B22;
+  --theme-surface-highlight: #21262D;
+  --theme-accent: #B39DDB;
+  --theme-accent-glow: #9575CD;
+  --theme-accent-muted: rgba(179, 157, 219, 0.25);
+  --theme-text: #F0F6FC;
+  --theme-text-secondary: #8B949E;
+  --theme-text-muted: #6E7681;
+  --theme-shadow: rgba(179, 157, 219, 0.3);
+}
+
 body {
     margin: 0;
     font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    background: #020617;
-    color: #F8FAFC;
+    background: var(--theme-bg);
+    color: var(--theme-text);
+    transition: background-color 0.5s ease, color 0.3s ease;
 }
 
 code {
     font-family: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+}
+
+/* Theme transition classes */
+.theme-transition {
+  transition: background-color 0.5s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.theme-bg {
+  background-color: var(--theme-bg);
+}
+
+.theme-surface {
+  background-color: var(--theme-surface);
+}
+
+.theme-surface-highlight {
+  background-color: var(--theme-surface-highlight);
+}
+
+.theme-accent {
+  color: var(--theme-accent);
+}
+
+.theme-accent-bg {
+  background-color: var(--theme-accent);
+}
+
+.theme-text {
+  color: var(--theme-text);
+}
+
+.theme-text-secondary {
+  color: var(--theme-text-secondary);
+}
+
+.theme-text-muted {
+  color: var(--theme-text-muted);
+}
+
+.theme-glow {
+  box-shadow: 0 0 30px -5px var(--theme-shadow);
+}
+
+.theme-border {
+  border-color: var(--theme-accent-muted);
 }
 
 @layer base {
@@ -45,7 +104,7 @@ code {
         @apply border-border;
     }
     body {
-        @apply bg-[#020617] text-slate-50;
+        @apply text-slate-50;
     }
 }
 

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { MessageCircleHeart, CloudRain, Sun, Sparkles, History, Send, Download } from 'lucide-react';
+import { MessageCircleHeart, CloudRain, Sun, Sparkles, History, Send, Download, Palette } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
+import { ThemeProvider, useTheme, themes } from './ThemeContext';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -19,12 +20,96 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// Theme Selector Component
+const ThemeSelector = ({ isOpen, onClose }) => {
+  const { currentTheme, setTheme, theme } = useTheme();
+  
+  if (!isOpen) return null;
+  
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
+      <div 
+        className="relative w-full max-w-md mx-4 mb-6 rounded-3xl p-6 theme-transition"
+        style={{ backgroundColor: 'var(--theme-surface)' }}
+        onClick={e => e.stopPropagation()}
+      >
+        <h3 className="font-heading font-bold text-xl mb-4 text-center" style={{ color: 'var(--theme-text)' }}>
+          Choose Your Vibe
+        </h3>
+        <div className="space-y-3">
+          {Object.entries(themes).map(([key, t]) => (
+            <button
+              key={key}
+              onClick={() => {
+                setTheme(key);
+                onClose();
+              }}
+              data-testid={`theme-${key}`}
+              className={`w-full flex items-center gap-4 p-4 rounded-2xl transition-all duration-300 ${
+                currentTheme === key 
+                  ? 'ring-2' 
+                  : 'hover:scale-[1.02]'
+              }`}
+              style={{ 
+                backgroundColor: t.colors.surface,
+                borderColor: currentTheme === key ? t.colors.accent : 'transparent',
+                ringColor: currentTheme === key ? t.colors.accent : 'transparent'
+              }}
+            >
+              <div 
+                className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl"
+                style={{ backgroundColor: t.colors.surfaceHighlight }}
+              >
+                {t.icon}
+              </div>
+              <div className="flex-1 text-left">
+                <p className="font-bold" style={{ color: t.colors.text }}>{t.name}</p>
+                <p className="text-sm" style={{ color: t.colors.textSecondary }}>{t.description}</p>
+              </div>
+              <div 
+                className="w-6 h-6 rounded-full"
+                style={{ backgroundColor: t.colors.accent }}
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Theme Toggle Button
+const ThemeToggleButton = ({ onClick }) => {
+  const { theme } = useTheme();
+  
+  return (
+    <button
+      onClick={onClick}
+      data-testid="theme-toggle-button"
+      className="fixed top-4 right-4 z-40 p-3 rounded-full theme-transition theme-glow"
+      style={{ 
+        backgroundColor: 'var(--theme-surface)',
+        color: 'var(--theme-accent)'
+      }}
+    >
+      <Palette className="w-5 h-5" />
+    </button>
+  );
+};
+
 const TypingIndicator = () => (
-  <div className="flex items-center gap-2 px-5 py-3 rounded-2xl rounded-tl-sm bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/10 backdrop-blur-md max-w-[85%]">
+  <div 
+    className="flex items-center gap-2 px-5 py-3 rounded-2xl rounded-tl-sm backdrop-blur-md max-w-[85%] theme-transition"
+    style={{ 
+      background: `linear-gradient(to bottom right, var(--theme-accent-muted), var(--theme-surface))`,
+      borderColor: 'var(--theme-accent-muted)'
+    }}
+  >
     <div className="typing-indicator flex gap-1">
-      <span className="w-2 h-2 bg-purple-400 rounded-full"></span>
-      <span className="w-2 h-2 bg-purple-400 rounded-full"></span>
-      <span className="w-2 h-2 bg-purple-400 rounded-full"></span>
+      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
+      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
+      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
     </div>
   </div>
 );
@@ -55,14 +140,24 @@ const ChatBubble = ({ message, isUser, isStreaming = false }) => {
   
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`} data-testid={isUser ? 'user-message-bubble' : 'shadow-message-bubble'}>
-      <div className={isUser 
-        ? "bg-slate-800 text-slate-100 rounded-2xl rounded-tr-sm px-5 py-3 max-w-[85%] shadow-md"
-        : "bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/10 text-indigo-50 rounded-2xl rounded-tl-sm px-5 py-3 max-w-[85%] shadow-sm backdrop-blur-md"
-      }>
+      <div 
+        className={`rounded-2xl px-5 py-3 max-w-[85%] shadow-md theme-transition ${
+          isUser ? 'rounded-tr-sm' : 'rounded-tl-sm backdrop-blur-md'
+        }`}
+        style={isUser ? {
+          backgroundColor: 'var(--theme-surface-highlight)',
+          color: 'var(--theme-text)'
+        } : {
+          background: `linear-gradient(to bottom right, var(--theme-accent-muted), var(--theme-surface))`,
+          borderWidth: '1px',
+          borderColor: 'var(--theme-accent-muted)',
+          color: 'var(--theme-text)'
+        }}
+      >
         <p className="text-base leading-relaxed whitespace-pre-wrap">
           {displayedText}
           {isStreaming && displayedText !== message && (
-            <span className="inline-block w-2 h-4 bg-purple-400 ml-1 animate-pulse"></span>
+            <span className="inline-block w-2 h-4 ml-1 animate-pulse" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
           )}
         </p>
       </div>
@@ -70,22 +165,40 @@ const ChatBubble = ({ message, isUser, isStreaming = false }) => {
   );
 };
 
-const FeatureCard = ({ icon: Icon, title, onClick, gradient = false }) => (
-  <div 
-    onClick={onClick}
-    data-testid={`feature-card-${title.toLowerCase().replace(/\s+/g, '-')}`}
-    className={`group relative overflow-hidden ${
-      gradient 
-        ? 'bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40'
-        : 'bg-slate-900/40 border border-slate-800/60 hover:border-slate-700 hover:bg-slate-800/60'
-    } hover:-translate-y-0.5 transition-all duration-300 rounded-3xl p-6 cursor-pointer`}
-  >
-    <div className="flex flex-col items-center text-center gap-3">
-      <Icon className={`w-8 h-8 ${gradient ? 'text-white' : 'text-purple-400'}`} />
-      <h3 className={`font-heading font-bold text-lg ${gradient ? 'text-white' : 'text-slate-200'}`}>{title}</h3>
+const FeatureCard = ({ icon: Icon, title, onClick, gradient = false }) => {
+  const { theme } = useTheme();
+  
+  return (
+    <div 
+      onClick={onClick}
+      data-testid={`feature-card-${title.toLowerCase().replace(/\s+/g, '-')}`}
+      className={`group relative overflow-hidden hover:-translate-y-0.5 transition-all duration-300 rounded-3xl p-6 cursor-pointer theme-transition ${
+        gradient ? 'text-white' : ''
+      }`}
+      style={gradient ? {
+        background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))`,
+        boxShadow: `0 10px 40px -10px var(--theme-shadow)`
+      } : {
+        backgroundColor: 'var(--theme-surface)',
+        borderWidth: '1px',
+        borderColor: 'var(--theme-accent-muted)'
+      }}
+    >
+      <div className="flex flex-col items-center text-center gap-3">
+        <Icon 
+          className="w-8 h-8" 
+          style={{ color: gradient ? 'white' : 'var(--theme-accent)' }}
+        />
+        <h3 
+          className="font-heading font-bold text-lg"
+          style={{ color: gradient ? 'white' : 'var(--theme-text)' }}
+        >
+          {title}
+        </h3>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const HomePage = ({ onNavigate, onQuickChat }) => {
   const [input, setInput] = useState('');
@@ -136,13 +249,16 @@ const HomePage = ({ onNavigate, onQuickChat }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] flex flex-col" data-testid="home-page">
+    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="home-page">
       {/* Install Banner */}
       {showInstallBanner && (
-        <div className="bg-gradient-to-r from-violet-600/90 to-purple-600/90 backdrop-blur-xl px-4 py-3 flex items-center justify-between">
+        <div 
+          className="backdrop-blur-xl px-4 py-3 flex items-center justify-between theme-transition"
+          style={{ backgroundColor: 'var(--theme-accent)', color: 'white' }}
+        >
           <div className="flex items-center gap-3">
-            <Download className="w-5 h-5 text-white" />
-            <span className="text-white text-sm font-medium">Install Shadow on your device</span>
+            <Download className="w-5 h-5" />
+            <span className="text-sm font-medium">Install Shadow on your device</span>
           </div>
           <div className="flex gap-2">
             <button 
@@ -154,7 +270,8 @@ const HomePage = ({ onNavigate, onQuickChat }) => {
             <button 
               onClick={handleInstall}
               data-testid="install-app-button"
-              className="bg-white text-purple-600 px-4 py-1.5 rounded-full text-sm font-bold hover:bg-slate-100 transition-colors"
+              className="px-4 py-1.5 rounded-full text-sm font-bold transition-colors"
+              style={{ backgroundColor: 'var(--theme-bg)', color: 'var(--theme-accent)' }}
             >
               Install
             </button>
@@ -167,12 +284,16 @@ const HomePage = ({ onNavigate, onQuickChat }) => {
           {/* Header */}
           <div className="text-center mb-12 mt-8">
             <div className="mb-6 flex justify-center">
-              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-[0_0_30px_-5px_rgba(192,132,252,0.5)] animate-pulse-slow" data-testid="shadow-avatar">
+              <div 
+                className="w-24 h-24 rounded-full flex items-center justify-center animate-pulse-slow theme-transition theme-glow"
+                style={{ background: `linear-gradient(to bottom right, var(--theme-accent), var(--theme-accent-glow))` }}
+                data-testid="shadow-avatar"
+              >
                 <MessageCircleHeart className="w-12 h-12 text-white" />
               </div>
             </div>
-            <h1 className="font-heading font-bold text-4xl md:text-5xl text-slate-50 mb-3">Shadow</h1>
-            <p className="text-slate-400 text-base">Your emotional best friend</p>
+            <h1 className="font-heading font-bold text-4xl md:text-5xl mb-3" style={{ color: 'var(--theme-text)' }}>Shadow</h1>
+            <p style={{ color: 'var(--theme-text-secondary)' }}>Your emotional best friend</p>
           </div>
 
           {/* Feature Grid */}
@@ -204,16 +325,29 @@ const HomePage = ({ onNavigate, onQuickChat }) => {
           <button 
             onClick={() => onNavigate('story')}
             data-testid="our-story-button"
-            className="w-full bg-slate-800/50 text-slate-200 hover:bg-slate-700/50 border border-slate-700 hover:border-slate-600 transition-all rounded-full px-6 py-3"
+            className="w-full transition-all rounded-full px-6 py-3 theme-transition"
+            style={{ 
+              backgroundColor: 'var(--theme-surface)',
+              color: 'var(--theme-text)',
+              borderWidth: '1px',
+              borderColor: 'var(--theme-accent-muted)'
+            }}
           >
-            <History className="inline w-5 h-5 mr-2" />
+            <History className="inline w-5 h-5 mr-2" style={{ color: 'var(--theme-accent)' }} />
             Our Story
           </button>
         </div>
       </div>
 
       {/* Fixed Bottom Chat Input */}
-      <div className="fixed bottom-0 left-0 right-0 bg-[#020617]/95 backdrop-blur-2xl border-t border-white/10 px-6 py-4 z-50">
+      <div 
+        className="fixed bottom-0 left-0 right-0 backdrop-blur-2xl px-6 py-4 z-40 theme-transition"
+        style={{ 
+          backgroundColor: 'var(--theme-bg)',
+          borderTopWidth: '1px',
+          borderColor: 'var(--theme-accent-muted)'
+        }}
+      >
         <div className="max-w-md mx-auto flex gap-3">
           <input
             type="text"
@@ -223,13 +357,20 @@ const HomePage = ({ onNavigate, onQuickChat }) => {
             placeholder="Talk to Shadow..."
             disabled={loading}
             data-testid="home-chat-input"
-            className="flex-1 bg-slate-900/80 border border-slate-700/50 focus:ring-1 focus:ring-purple-500/50 focus:border-purple-500/50 placeholder:text-slate-600 text-slate-200 rounded-full py-4 px-6 shadow-inner disabled:opacity-50"
+            className="flex-1 rounded-full py-4 px-6 shadow-inner disabled:opacity-50 theme-transition"
+            style={{
+              backgroundColor: 'var(--theme-surface)',
+              color: 'var(--theme-text)',
+              borderWidth: '1px',
+              borderColor: 'var(--theme-accent-muted)'
+            }}
           />
           <button 
             onClick={handleSend}
             disabled={loading || !input.trim()}
             data-testid="home-chat-send"
-            className="bg-gradient-to-r from-violet-500 to-purple-600 text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100"
+            className="text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100 theme-transition"
+            style={{ background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))` }}
           >
             {loading ? (
               <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -347,41 +488,52 @@ const SadFlowPage = ({ onBack, onOpenChat }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] flex flex-col" data-testid="sad-flow-page">
+    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="sad-flow-page">
       <div className="flex-1 overflow-y-auto px-6 py-8">
         <div className="max-w-md mx-auto">
           <button 
             onClick={onBack}
             data-testid="back-button"
-            className="text-slate-400 hover:text-slate-100 mb-6 transition-colors"
+            className="mb-6 transition-colors"
+            style={{ color: 'var(--theme-text-secondary)' }}
           >
             ← Back
           </button>
 
           {step === 'choose' && (
             <div data-testid="sad-flow-choice-step">
-              <h2 className="font-heading font-bold text-3xl text-slate-50 mb-6 text-center">I'm here for you</h2>
-              <p className="text-slate-400 text-center mb-8">How would you like me to be here?</p>
+              <h2 className="font-heading font-bold text-3xl mb-6 text-center" style={{ color: 'var(--theme-text)' }}>I'm here for you</h2>
+              <p className="text-center mb-8" style={{ color: 'var(--theme-text-secondary)' }}>How would you like me to be here?</p>
               
               <div className="space-y-4">
                 <div 
                   onClick={() => handleChoice('talk')}
                   data-testid="sad-choice-talk"
-                  className="flex flex-col items-center justify-center rounded-3xl bg-slate-800/30 border border-slate-700/30 hover:bg-slate-800/60 hover:border-purple-500/30 transition-all duration-300 p-8 cursor-pointer group"
+                  className="flex flex-col items-center justify-center rounded-3xl transition-all duration-300 p-8 cursor-pointer group theme-transition"
+                  style={{ 
+                    backgroundColor: 'var(--theme-surface)',
+                    borderWidth: '1px',
+                    borderColor: 'var(--theme-accent-muted)'
+                  }}
                 >
-                  <MessageCircleHeart className="w-12 h-12 text-purple-400 mb-4 group-hover:scale-110 transition-transform" />
-                  <h3 className="font-heading font-bold text-xl text-slate-50 mb-2">I want to talk about it</h3>
-                  <p className="text-slate-400 text-sm text-center">Let's explore what you're feeling together</p>
+                  <MessageCircleHeart className="w-12 h-12 mb-4 group-hover:scale-110 transition-transform" style={{ color: 'var(--theme-accent)' }} />
+                  <h3 className="font-heading font-bold text-xl mb-2" style={{ color: 'var(--theme-text)' }}>I want to talk about it</h3>
+                  <p className="text-sm text-center" style={{ color: 'var(--theme-text-secondary)' }}>Let's explore what you're feeling together</p>
                 </div>
 
                 <div 
                   onClick={() => handleChoice('hold')}
                   data-testid="sad-choice-hold"
-                  className="flex flex-col items-center justify-center rounded-3xl bg-slate-800/30 border border-slate-700/30 hover:bg-slate-800/60 hover:border-purple-500/30 transition-all duration-300 p-8 cursor-pointer group"
+                  className="flex flex-col items-center justify-center rounded-3xl transition-all duration-300 p-8 cursor-pointer group theme-transition"
+                  style={{ 
+                    backgroundColor: 'var(--theme-surface)',
+                    borderWidth: '1px',
+                    borderColor: 'var(--theme-accent-muted)'
+                  }}
                 >
-                  <CloudRain className="w-12 h-12 text-pink-400 mb-4 group-hover:scale-110 transition-transform" />
-                  <h3 className="font-heading font-bold text-xl text-slate-50 mb-2">Just hold me</h3>
-                  <p className="text-slate-400 text-sm text-center">Pure comfort, no questions asked</p>
+                  <CloudRain className="w-12 h-12 mb-4 group-hover:scale-110 transition-transform" style={{ color: 'var(--theme-accent)' }} />
+                  <h3 className="font-heading font-bold text-xl mb-2" style={{ color: 'var(--theme-text)' }}>Just hold me</h3>
+                  <p className="text-sm text-center" style={{ color: 'var(--theme-text-secondary)' }}>Pure comfort, no questions asked</p>
                 </div>
               </div>
             </div>
@@ -389,19 +541,26 @@ const SadFlowPage = ({ onBack, onOpenChat }) => {
 
           {step === 'input' && choice === 'talk' && (
             <div data-testid="sad-flow-input-step">
-              <h2 className="font-heading font-bold text-3xl text-slate-50 mb-6 text-center">Tell me what's going on</h2>
+              <h2 className="font-heading font-bold text-3xl mb-6 text-center" style={{ color: 'var(--theme-text)' }}>Tell me what's going on</h2>
               <textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Share as much or as little as you want..."
                 data-testid="sad-talk-input"
-                className="w-full h-40 bg-slate-900/80 border border-slate-700 focus:ring-1 focus:ring-purple-500/50 focus:border-purple-500/50 placeholder:text-slate-600 text-slate-200 rounded-2xl py-4 px-6 resize-none mb-4"
+                className="w-full h-40 rounded-2xl py-4 px-6 resize-none mb-4 theme-transition"
+                style={{
+                  backgroundColor: 'var(--theme-surface)',
+                  color: 'var(--theme-text)',
+                  borderWidth: '1px',
+                  borderColor: 'var(--theme-accent-muted)'
+                }}
               />
               <button 
                 onClick={handleSubmit}
                 disabled={loading}
                 data-testid="sad-flow-submit"
-                className="w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all duration-300 rounded-2xl py-4 font-bold disabled:opacity-50"
+                className="w-full text-white hover:-translate-y-0.5 transition-all duration-300 rounded-2xl py-4 font-bold disabled:opacity-50 theme-transition theme-glow"
+                style={{ background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))` }}
               >
                 {loading ? 'Shadow is listening...' : 'Send'}
               </button>
@@ -410,26 +569,36 @@ const SadFlowPage = ({ onBack, onOpenChat }) => {
 
           {step === 'loading' && (
             <div data-testid="sad-flow-loading" className="text-center py-20">
-              <h2 className="font-heading font-bold text-3xl text-slate-50 mb-8">Holding you close</h2>
+              <h2 className="font-heading font-bold text-3xl mb-8" style={{ color: 'var(--theme-text)' }}>Holding you close</h2>
               <div className="flex justify-center mb-6">
-                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-[0_0_30px_-5px_rgba(192,132,252,0.5)] animate-pulse">
+                <div 
+                  className="w-20 h-20 rounded-full flex items-center justify-center animate-pulse theme-glow"
+                  style={{ background: `linear-gradient(to bottom right, var(--theme-accent), var(--theme-accent-glow))` }}
+                >
                   <MessageCircleHeart className="w-10 h-10 text-white" />
                 </div>
               </div>
               <div className="typing-indicator flex gap-2 justify-center">
-                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
-                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
-                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
+                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
+                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
+                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
               </div>
             </div>
           )}
 
           {step === 'response' && (
             <div data-testid="sad-flow-response">
-              <div className="bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/10 rounded-3xl p-6 mb-6 backdrop-blur-md">
-                <p className="text-indigo-50 text-base leading-relaxed whitespace-pre-wrap">
+              <div 
+                className="rounded-3xl p-6 mb-6 backdrop-blur-md theme-transition"
+                style={{
+                  background: `linear-gradient(to bottom right, var(--theme-accent-muted), var(--theme-surface))`,
+                  borderWidth: '1px',
+                  borderColor: 'var(--theme-accent-muted)'
+                }}
+              >
+                <p className="text-base leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--theme-text)' }}>
                   {streaming ? displayedResponse : response}
-                  {streaming && <span className="inline-block w-2 h-5 bg-purple-400 ml-1 animate-pulse"></span>}
+                  {streaming && <span className="inline-block w-2 h-5 ml-1 animate-pulse" style={{ backgroundColor: 'var(--theme-accent)' }}></span>}
                 </p>
               </div>
               
@@ -442,13 +611,20 @@ const SadFlowPage = ({ onBack, onOpenChat }) => {
                     onChange={(e) => setFollowUpInput(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && handleFollowUp()}
                     data-testid="sad-flow-followup-input"
-                    className="flex-1 bg-slate-900/60 border border-slate-700/30 focus:ring-1 focus:ring-purple-500/50 focus:border-purple-500/50 placeholder:text-slate-700 text-slate-200 rounded-full py-3 px-5"
+                    className="flex-1 rounded-full py-3 px-5 theme-transition"
+                    style={{
+                      backgroundColor: 'var(--theme-surface)',
+                      color: 'var(--theme-text)',
+                      borderWidth: '1px',
+                      borderColor: 'var(--theme-accent-muted)'
+                    }}
                   />
                   <button 
                     onClick={handleFollowUp}
                     disabled={!followUpInput.trim() || sendingFollowUp}
                     data-testid="sad-flow-followup-send"
-                    className="bg-slate-800/50 text-slate-300 rounded-full p-3 hover:bg-slate-700/50 transition-colors disabled:opacity-30"
+                    className="rounded-full p-3 transition-colors disabled:opacity-30 theme-transition"
+                    style={{ backgroundColor: 'var(--theme-surface)', color: 'var(--theme-accent)' }}
                   >
                     <Send className="w-5 h-5" />
                   </button>
@@ -458,7 +634,8 @@ const SadFlowPage = ({ onBack, onOpenChat }) => {
               <button 
                 onClick={onBack}
                 data-testid="sad-flow-done"
-                className="w-full bg-slate-100 text-slate-900 hover:bg-white hover:scale-105 transition-all duration-300 shadow-lg rounded-full font-bold py-4"
+                className="w-full hover:scale-105 transition-all duration-300 shadow-lg rounded-full font-bold py-4 theme-transition"
+                style={{ backgroundColor: 'var(--theme-text)', color: 'var(--theme-bg)' }}
               >
                 Thank you
               </button>
@@ -566,23 +743,27 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionI
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] flex flex-col" data-testid="chat-page">
-      <div className="bg-slate-900/80 backdrop-blur-2xl border-b border-white/10 px-6 py-4 flex items-center justify-between">
+    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="chat-page">
+      <div 
+        className="backdrop-blur-2xl px-6 py-4 flex items-center justify-between theme-transition"
+        style={{ backgroundColor: 'var(--theme-surface)', borderBottomWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
+      >
         <button 
           onClick={onBack}
           data-testid="chat-back-button"
-          className="text-slate-400 hover:text-slate-100 transition-colors"
+          className="transition-colors"
+          style={{ color: 'var(--theme-text-secondary)' }}
         >
           ← Back
         </button>
-        <h2 className="font-heading font-bold text-xl text-slate-50">{getTitle()}</h2>
+        <h2 className="font-heading font-bold text-xl" style={{ color: 'var(--theme-text)' }}>{getTitle()}</h2>
         <div className="w-8"></div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 py-6" data-testid="chat-messages">
         <div className="max-w-2xl mx-auto">
           {messages.length === 0 && !loading && (
-            <div className="text-center text-slate-400 mt-20">
+            <div className="text-center mt-20" style={{ color: 'var(--theme-text-secondary)' }}>
               <MessageCircleHeart className="w-16 h-16 mx-auto mb-4 opacity-50" />
               <p>{mode === 'share' ? 'Spill the tea! I\'m all ears 🎉' : 'Start a conversation...'}</p>
             </div>
@@ -603,7 +784,10 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionI
         </div>
       </div>
 
-      <div className="bg-slate-900/80 backdrop-blur-2xl border-t border-white/10 px-6 py-4">
+      <div 
+        className="backdrop-blur-2xl px-6 py-4 theme-transition"
+        style={{ backgroundColor: 'var(--theme-surface)', borderTopWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
+      >
         <div className="max-w-2xl mx-auto flex gap-3">
           <input
             type="text"
@@ -612,13 +796,20 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionI
             onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
             placeholder={mode === 'share' ? "What happened?! Tell me everything!" : "Type your message..."}
             data-testid="chat-input"
-            className="flex-1 bg-slate-900/80 border-0 focus:ring-1 focus:ring-purple-500/50 placeholder:text-slate-600 text-slate-200 rounded-full py-4 px-6 shadow-inner"
+            className="flex-1 rounded-full py-4 px-6 shadow-inner theme-transition"
+            style={{
+              backgroundColor: 'var(--theme-surface-highlight)',
+              color: 'var(--theme-text)',
+              borderWidth: '1px',
+              borderColor: 'var(--theme-accent-muted)'
+            }}
           />
           <button 
             onClick={() => handleSend()}
             disabled={loading || !input.trim()}
             data-testid="chat-send-button"
-            className="bg-gradient-to-r from-violet-500 to-purple-600 text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100"
+            className="text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100 theme-transition"
+            style={{ background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))` }}
           >
             <Send className="w-5 h-5" />
           </button>
@@ -707,27 +898,31 @@ const FeatureChatPage = ({ onBack, featureType }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] flex flex-col" data-testid="feature-chat-page">
-      <div className="bg-slate-900/80 backdrop-blur-2xl border-b border-white/10 px-6 py-4 flex items-center justify-between">
+    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="feature-chat-page">
+      <div 
+        className="backdrop-blur-2xl px-6 py-4 flex items-center justify-between theme-transition"
+        style={{ backgroundColor: 'var(--theme-surface)', borderBottomWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
+      >
         <button 
           onClick={onBack}
           data-testid="feature-chat-back-button"
-          className="text-slate-400 hover:text-slate-100 transition-colors"
+          className="transition-colors"
+          style={{ color: 'var(--theme-text-secondary)' }}
         >
           ← Back
         </button>
-        <h2 className="font-heading font-bold text-xl text-slate-50">{getTitle()}</h2>
+        <h2 className="font-heading font-bold text-xl" style={{ color: 'var(--theme-text)' }}>{getTitle()}</h2>
         <div className="w-8"></div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 py-6" data-testid="feature-chat-messages">
         <div className="max-w-2xl mx-auto">
           {messages.length === 0 && loading && (
-            <div className="text-center text-slate-400 mt-20">
+            <div className="text-center mt-20" style={{ color: 'var(--theme-text-secondary)' }}>
               <div className="typing-indicator flex gap-1 justify-center">
-                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
-                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
-                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
+                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
+                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
+                <span className="w-3 h-3 rounded-full" style={{ backgroundColor: 'var(--theme-accent)' }}></span>
               </div>
               <p className="mt-4">Shadow is thinking...</p>
             </div>
@@ -748,7 +943,10 @@ const FeatureChatPage = ({ onBack, featureType }) => {
         </div>
       </div>
 
-      <div className="bg-slate-900/80 backdrop-blur-2xl border-t border-white/10 px-6 py-4">
+      <div 
+        className="backdrop-blur-2xl px-6 py-4 theme-transition"
+        style={{ backgroundColor: 'var(--theme-surface)', borderTopWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
+      >
         <div className="max-w-2xl mx-auto flex gap-3">
           <input
             type="text"
@@ -757,13 +955,20 @@ const FeatureChatPage = ({ onBack, featureType }) => {
             onKeyPress={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
             placeholder="Reply to Shadow..."
             data-testid="feature-chat-input"
-            className="flex-1 bg-slate-900/80 border-0 focus:ring-1 focus:ring-purple-500/50 placeholder:text-slate-600 text-slate-200 rounded-full py-4 px-6 shadow-inner"
+            className="flex-1 rounded-full py-4 px-6 shadow-inner theme-transition"
+            style={{
+              backgroundColor: 'var(--theme-surface-highlight)',
+              color: 'var(--theme-text)',
+              borderWidth: '1px',
+              borderColor: 'var(--theme-accent-muted)'
+            }}
           />
           <button 
             onClick={handleSend}
             disabled={loading || !input.trim()}
             data-testid="feature-chat-send-button"
-            className="bg-gradient-to-r from-violet-500 to-purple-600 text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100"
+            className="text-white rounded-full p-4 hover:scale-110 transition-transform disabled:opacity-50 disabled:hover:scale-100 theme-transition"
+            style={{ background: `linear-gradient(to right, var(--theme-accent), var(--theme-accent-glow))` }}
           >
             <Send className="w-5 h-5" />
           </button>
@@ -793,25 +998,29 @@ const OurStoryPage = ({ onBack }) => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#020617] flex flex-col" data-testid="our-story-page">
-      <div className="bg-slate-900/80 backdrop-blur-2xl border-b border-white/10 px-6 py-4 flex items-center justify-between">
+    <div className="min-h-screen flex flex-col theme-transition" style={{ backgroundColor: 'var(--theme-bg)' }} data-testid="our-story-page">
+      <div 
+        className="backdrop-blur-2xl px-6 py-4 flex items-center justify-between theme-transition"
+        style={{ backgroundColor: 'var(--theme-surface)', borderBottomWidth: '1px', borderColor: 'var(--theme-accent-muted)' }}
+      >
         <button 
           onClick={onBack}
           data-testid="story-back-button"
-          className="text-slate-400 hover:text-slate-100 transition-colors"
+          className="transition-colors"
+          style={{ color: 'var(--theme-text-secondary)' }}
         >
           ← Back
         </button>
-        <h2 className="font-heading font-bold text-xl text-slate-50">Our Story</h2>
+        <h2 className="font-heading font-bold text-xl" style={{ color: 'var(--theme-text)' }}>Our Story</h2>
         <div className="w-8"></div>
       </div>
 
       <div className="flex-1 overflow-y-auto px-6 py-8">
         <div className="max-w-md mx-auto">
           {loading ? (
-            <div className="text-center text-slate-400 mt-20">Loading memories...</div>
+            <div className="text-center mt-20" style={{ color: 'var(--theme-text-secondary)' }}>Loading memories...</div>
           ) : memories.length === 0 ? (
-            <div className="text-center text-slate-400 mt-20">
+            <div className="text-center mt-20" style={{ color: 'var(--theme-text-secondary)' }}>
               <History className="w-16 h-16 mx-auto mb-4 opacity-50" />
               <p>No memories yet. Let's create some together.</p>
             </div>
@@ -821,9 +1030,14 @@ const OurStoryPage = ({ onBack }) => {
                 <div 
                   key={idx}
                   data-testid={`memory-${idx}`}
-                  className="bg-slate-900/40 border border-slate-800/60 rounded-3xl p-6 backdrop-blur-sm"
+                  className="rounded-3xl p-6 backdrop-blur-sm theme-transition"
+                  style={{
+                    backgroundColor: 'var(--theme-surface)',
+                    borderWidth: '1px',
+                    borderColor: 'var(--theme-accent-muted)'
+                  }}
                 >
-                  <p className="text-slate-200 leading-relaxed">{memory}</p>
+                  <p className="leading-relaxed" style={{ color: 'var(--theme-text)' }}>{memory}</p>
                 </div>
               ))}
             </div>
@@ -941,9 +1155,10 @@ const AdminPanel = ({ onBack }) => {
   );
 };
 
-function App() {
+function AppContent() {
   const [currentPage, setCurrentPage] = useState('home');
   const [chatContext, setChatContext] = useState({ messages: [], sessionId: null, mode: 'chat' });
+  const [showThemeSelector, setShowThemeSelector] = useState(false);
 
   const handleNavigate = (page) => {
     setCurrentPage(page);
@@ -982,6 +1197,17 @@ function App() {
     <div className="App">
       <Toaster position="top-center" richColors />
       
+      {/* Theme Toggle Button - show on all pages except admin */}
+      {currentPage !== 'admin' && (
+        <ThemeToggleButton onClick={() => setShowThemeSelector(true)} />
+      )}
+      
+      {/* Theme Selector Modal */}
+      <ThemeSelector 
+        isOpen={showThemeSelector} 
+        onClose={() => setShowThemeSelector(false)} 
+      />
+      
       {currentPage === 'home' && <HomePage onNavigate={handleNavigate} onQuickChat={handleQuickChat} />}
       {currentPage === 'sad-flow' && <SadFlowPage onBack={handleBack} onOpenChat={handleOpenChatFromSadFlow} />}
       {currentPage === 'chat' && (
@@ -998,6 +1224,14 @@ function App() {
       {currentPage === 'story' && <OurStoryPage onBack={handleBack} />}
       {currentPage === 'admin' && <AdminPanel onBack={handleBack} />}
     </div>
+  );
+}
+
+function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
   );
 }
 

@@ -1356,19 +1356,20 @@ const AdminPanel = ({ onBack }) => {
     try {
       await axios.post(`${API}/admin/login`, { password });
       setAuth(true);
-      loadAll();
+      loadAll(password);
     } catch (e) {
       toast.error('Invalid password');
     }
   };
 
-  const loadAll = async () => {
+  const loadAll = async (pwd = password) => {
     setLoading(true);
+    const headers = { 'X-Admin-Password': pwd };
     try {
       const [c, d, s] = await Promise.all([
-        axios.get(`${API}/admin/conversations`),
-        axios.get(`${API}/admin/dumps`),
-        axios.get(`${API}/admin/push-subs`),
+        axios.get(`${API}/admin/conversations`, { headers }),
+        axios.get(`${API}/admin/dumps`, { headers }),
+        axios.get(`${API}/admin/push-subs`, { headers }),
       ]);
       setConversations(c.data.conversations || []);
       setDumps(d.data.dumps || []);

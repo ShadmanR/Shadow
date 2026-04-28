@@ -403,10 +403,25 @@ async def admin_login(credentials: AdminLogin):
     """Admin authentication"""
     if credentials.password != ADMIN_PASSWORD:
         raise HTTPException(status_code=401, detail="Invalid password")
-    return {'success': True, 'token': 'admin-authenticated'}
+    return {'success': True, 'token': ADMIN_PASSWORD}
+
+
+def require_admin(x_admin_password: Optional[str] = None):
+    """Dependency that gates all admin endpoints behind the admin password header."""
+    if not x_admin_password or x_admin_password != ADMIN_PASSWORD:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return True
+
+
+from fastapi import Header
+
+async def admin_guard(x_admin_password: Optional[str] = Header(default=None)):
+    if not x_admin_password or x_admin_password != ADMIN_PASSWORD:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return True
 
 @api_router.get("/admin/conversations")
-async def get_all_conversations():
+async def get_all_conversations(_: bool = Depends(admin_guard)):
     """Get all conversation logs (admin only)"""
     try:
         # Get all unique session IDs
@@ -452,14 +467,14 @@ async def dump_message(request: DumpRequest):
 
 
 @api_router.get("/admin/dumps")
-async def admin_dumps():
+async def admin_dumps(_: bool = Depends(admin_guard)):
     """Admin view of all dumps."""
     items = await db.dumps.find({}, {'_id': 0}).sort('timestamp', -1).to_list(500)
     return {'dumps': items}
 
 
 @api_router.get("/admin/push-subs")
-async def admin_push_subs():
+async def admin_push_subs(_: bool = Depends(admin_guard)):
     """Admin view of all push subscribers."""
     subs = await db.push_subs.find(
         {},

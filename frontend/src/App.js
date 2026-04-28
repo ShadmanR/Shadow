@@ -432,7 +432,7 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col" data-testid="sad-flow-page">
+    <div className="h-screen flex flex-col overflow-hidden" data-testid="sad-flow-page">
       <GlassHeader className="flex items-center justify-between shrink-0">
         <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
         <span className="text-white/80 font-medium">I'm here for you</span>
@@ -440,7 +440,7 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
       </GlassHeader>
 
       {step !== 'chat' && (
-        <div className="flex-1 flex flex-col items-center justify-center px-6 pb-20 overflow-y-auto">
+        <div className="flex-1 flex flex-col items-center justify-center px-6 pb-20 overflow-y-auto min-h-0">
           <ShadowCharacter emotion={step === 'response' ? 'comforting' : 'sad'} size="large" />
 
           <AnimatePresence mode="wait">
@@ -518,11 +518,11 @@ const SadFlowPage = ({ onBack, onNavigate }) => {
 
       {step === 'chat' && (
         <>
-          <div className="flex justify-center py-3 shrink-0">
+          <div className="flex justify-center py-2 shrink-0">
             <ShadowCharacter emotion="comforting" size="small" />
           </div>
           
-          <div className="flex-1 overflow-y-auto px-6 pb-24">
+          <div className="flex-1 overflow-y-auto px-4 pb-24 min-h-0">
             <div className="max-w-lg mx-auto space-y-4">
               {messages.map((msg, idx) => (
                 <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -632,7 +632,7 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessage = null }) => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col" data-testid="chat-page">
+    <div className="h-screen flex flex-col overflow-hidden" data-testid="chat-page">
       <GlassHeader className="flex items-center justify-between shrink-0">
         <button onClick={onBack} className="text-white/60 hover:text-white" data-testid="chat-back">← Back</button>
         <span className="text-white/80 font-medium">{getTitle()}</span>
@@ -640,12 +640,12 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessage = null }) => {
       </GlassHeader>
 
       {/* Shadow Character - Fixed at top */}
-      <div className="flex justify-center py-3 shrink-0">
+      <div className="flex justify-center py-2 shrink-0">
         <ShadowCharacter emotion={emotion} size="small" />
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-6 pb-28" data-testid="chat-messages">
+      <div className="flex-1 overflow-y-auto px-4 pb-24 min-h-0" data-testid="chat-messages">
         <div className="max-w-lg mx-auto space-y-4">
           {messages.map((msg, idx) => (
             <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -701,11 +701,16 @@ const FeatureChatPage = ({ onBack, featureType }) => {
   const [sessionId, setSessionId] = useState(null);
   const [streamingIdx, setStreamingIdx] = useState(-1);
   const messagesEndRef = useRef(null);
+  const fetchedRef = useRef(false);
   const { setThemeByMode } = useTheme();
 
   useEffect(() => {
     setThemeByMode(featureType);
-    fetchInitial();
+    // Prevent double fetch in React Strict Mode
+    if (!fetchedRef.current) {
+      fetchedRef.current = true;
+      fetchInitial();
+    }
   }, []);
 
   const fetchInitial = async () => {
@@ -751,10 +756,10 @@ const FeatureChatPage = ({ onBack, featureType }) => {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, streamingIdx]);
 
   return (
-    <div className="min-h-screen flex flex-col" data-testid="feature-chat-page">
+    <div className="h-screen flex flex-col overflow-hidden" data-testid="feature-chat-page">
       <GlassHeader className="flex items-center justify-between shrink-0">
         <button onClick={onBack} className="text-white/60 hover:text-white">← Back</button>
         <span className="text-white/80 font-medium">
@@ -763,11 +768,11 @@ const FeatureChatPage = ({ onBack, featureType }) => {
         <div className="w-12" />
       </GlassHeader>
 
-      <div className="flex justify-center py-3 shrink-0">
+      <div className="flex justify-center py-2 shrink-0">
         <ShadowCharacter emotion={emotion} size="small" />
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 pb-28">
+      <div className="flex-1 overflow-y-auto px-4 pb-24 min-h-0">
         <div className="max-w-lg mx-auto space-y-4">
           {messages.map((msg, idx) => (
             <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>

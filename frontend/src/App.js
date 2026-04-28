@@ -29,16 +29,46 @@ const TypingIndicator = () => (
   </div>
 );
 
-const ChatBubble = ({ message, isUser }) => (
-  <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`} data-testid={isUser ? 'user-message-bubble' : 'shadow-message-bubble'}>
-    <div className={isUser 
-      ? "bg-slate-800 text-slate-100 rounded-2xl rounded-tr-sm px-5 py-3 max-w-[85%] shadow-md"
-      : "bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/10 text-indigo-50 rounded-2xl rounded-tl-sm px-5 py-3 max-w-[85%] shadow-sm backdrop-blur-md"
-    }>
-      <p className="text-base leading-relaxed whitespace-pre-wrap">{message}</p>
+const ChatBubble = ({ message, isUser, isStreaming = false }) => {
+  const [displayedText, setDisplayedText] = useState(isStreaming ? '' : message);
+  
+  useEffect(() => {
+    if (isStreaming && message) {
+      const words = message.split(' ');
+      let currentIndex = 0;
+      setDisplayedText('');
+      
+      const interval = setInterval(() => {
+        if (currentIndex < words.length) {
+          setDisplayedText(words.slice(0, currentIndex + 1).join(' '));
+          currentIndex++;
+        } else {
+          clearInterval(interval);
+        }
+      }, 40);
+      
+      return () => clearInterval(interval);
+    } else {
+      setDisplayedText(message);
+    }
+  }, [message, isStreaming]);
+  
+  return (
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'} mb-4`} data-testid={isUser ? 'user-message-bubble' : 'shadow-message-bubble'}>
+      <div className={isUser 
+        ? "bg-slate-800 text-slate-100 rounded-2xl rounded-tr-sm px-5 py-3 max-w-[85%] shadow-md"
+        : "bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/10 text-indigo-50 rounded-2xl rounded-tl-sm px-5 py-3 max-w-[85%] shadow-sm backdrop-blur-md"
+      }>
+        <p className="text-base leading-relaxed whitespace-pre-wrap">
+          {displayedText}
+          {isStreaming && displayedText !== message && (
+            <span className="inline-block w-2 h-4 bg-purple-400 ml-1 animate-pulse"></span>
+          )}
+        </p>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const FeatureCard = ({ icon: Icon, title, onClick, gradient = false }) => (
   <div 
@@ -218,14 +248,60 @@ const SadFlowPage = ({ onBack, onOpenChat }) => {
   const [choice, setChoice] = useState(null);
   const [message, setMessage] = useState('');
   const [response, setResponse] = useState('');
+  const [displayedResponse, setDisplayedResponse] = useState('');
   const [loading, setLoading] = useState(false);
+  const [streaming, setStreaming] = useState(false);
   const [sessionId, setSessionId] = useState(null);
   const [followUpInput, setFollowUpInput] = useState('');
   const [sendingFollowUp, setSendingFollowUp] = useState(false);
 
+  // Streaming effect - display text word by word
+  useEffect(() => {
+    if (response && streaming) {
+      const words = response.split(' ');
+      let currentIndex = 0;
+      
+      const interval = setInterval(() => {
+        if (currentIndex < words.length) {
+          setDisplayedResponse(words.slice(0, currentIndex + 1).join(' '));
+          currentIndex++;
+        } else {
+          setStreaming(false);
+          clearInterval(interval);
+        }
+      }, 50); // 50ms per word for natural feel
+      
+      return () => clearInterval(interval);
+    }
+  }, [response, streaming]);
+
   const handleChoice = async (selectedChoice) => {
     setChoice(selectedChoice);
-    setStep('input');
+    
+    // For "hold" mode, skip the button and directly get comfort
+    if (selectedChoice === 'hold') {
+      setStep('loading');
+      setLoading(true);
+      try {
+        const res = await axios.post(`${API}/sad-flow`, {
+          choice: 'hold',
+          message: "I'm feeling sad"
+        });
+        setResponse(res.data.response);
+        setDisplayedResponse('');
+        setSessionId(res.data.session_id);
+        setStreaming(true);
+        setStep('response');
+      } catch (error) {
+        console.error('Sad flow error:', error);
+        toast.error('Something went wrong. Please try again.');
+        setStep('choose');
+      } finally {
+        setLoading(false);
+      }
+    } else {
+      setStep('input');
+    }
   };
 
   const handleSubmit = async () => {
@@ -238,7 +314,9 @@ const SadFlowPage = ({ onBack, onOpenChat }) => {
         message: message || "I'm feeling sad"
       });
       setResponse(res.data.response);
+      setDisplayedResponse('');
       setSessionId(res.data.session_id);
+      setStreaming(true);
       setStep('response');
     } catch (error) {
       console.error('Sad flow error:', error);
@@ -330,24 +408,29 @@ const SadFlowPage = ({ onBack, onOpenChat }) => {
             </div>
           )}
 
-          {step === 'input' && choice === 'hold' && (
-            <div data-testid="sad-flow-hold-step">
-              <h2 className="font-heading font-bold text-3xl text-slate-50 mb-6 text-center">Holding you close</h2>
-              <button 
-                onClick={handleSubmit}
-                disabled={loading}
-                data-testid="sad-flow-hold-submit"
-                className="w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white shadow-lg shadow-purple-500/25 hover:shadow-purple-500/40 hover:-translate-y-0.5 transition-all duration-300 rounded-2xl py-4 font-bold disabled:opacity-50"
-              >
-                {loading ? '...' : 'I need comfort'}
-              </button>
+          {step === 'loading' && (
+            <div data-testid="sad-flow-loading" className="text-center py-20">
+              <h2 className="font-heading font-bold text-3xl text-slate-50 mb-8">Holding you close</h2>
+              <div className="flex justify-center mb-6">
+                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-[0_0_30px_-5px_rgba(192,132,252,0.5)] animate-pulse">
+                  <MessageCircleHeart className="w-10 h-10 text-white" />
+                </div>
+              </div>
+              <div className="typing-indicator flex gap-2 justify-center">
+                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
+                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
+                <span className="w-3 h-3 bg-purple-400 rounded-full"></span>
+              </div>
             </div>
           )}
 
           {step === 'response' && (
             <div data-testid="sad-flow-response">
               <div className="bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border border-indigo-500/10 rounded-3xl p-6 mb-6 backdrop-blur-md">
-                <p className="text-indigo-50 text-base leading-relaxed whitespace-pre-wrap">{response}</p>
+                <p className="text-indigo-50 text-base leading-relaxed whitespace-pre-wrap">
+                  {streaming ? displayedResponse : response}
+                  {streaming && <span className="inline-block w-2 h-5 bg-purple-400 ml-1 animate-pulse"></span>}
+                </p>
               </div>
               
               {/* Soft input field - always visible */}
@@ -391,6 +474,7 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionI
   const [messages, setMessages] = useState(initialMessages);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [streamingIndex, setStreamingIndex] = useState(-1);
   const [sessionId, setSessionId] = useState(initialSessionId);
   const messagesEndRef = useRef(null);
   const initialProcessed = useRef(false);
@@ -430,7 +514,11 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionI
       });
       
       if (!sessionId) setSessionId(res.data.session_id);
+      const newIndex = messages.length;
       setMessages(prev => [...prev, { role: 'shadow', content: res.data.response }]);
+      setStreamingIndex(newIndex);
+      // Reset streaming after animation
+      setTimeout(() => setStreamingIndex(-1), res.data.response.split(' ').length * 50);
     } catch (error) {
       console.error('Continue conversation error:', error);
       toast.error('Something went wrong');
@@ -457,7 +545,11 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionI
       
       if (!sessionId) setSessionId(res.data.session_id);
       
+      const newIndex = messages.length + 1; // +1 because we added user message
       setMessages(prev => [...prev, { role: 'shadow', content: res.data.response }]);
+      setStreamingIndex(newIndex);
+      // Reset streaming after animation
+      setTimeout(() => setStreamingIndex(-1), res.data.response.split(' ').length * 50);
     } catch (error) {
       console.error('Chat error:', error);
       toast.error('Something went wrong. Please try again.');
@@ -497,7 +589,12 @@ const ChatPage = ({ onBack, mode = 'chat', initialMessages = [], initialSessionI
           )}
           
           {messages.map((msg, idx) => (
-            <ChatBubble key={idx} message={msg.content} isUser={msg.role === 'user'} />
+            <ChatBubble 
+              key={idx} 
+              message={msg.content} 
+              isUser={msg.role === 'user'} 
+              isStreaming={idx === streamingIndex}
+            />
           ))}
           
           {loading && <TypingIndicator />}
@@ -535,6 +632,7 @@ const FeatureChatPage = ({ onBack, featureType }) => {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(true);
+  const [streamingIndex, setStreamingIndex] = useState(-1);
   const [sessionId, setSessionId] = useState(null);
   const messagesEndRef = useRef(null);
 
@@ -564,7 +662,10 @@ const FeatureChatPage = ({ onBack, featureType }) => {
         { role: 'user', content: initialUserMsg },
         { role: 'shadow', content: res.data.response }
       ]);
+      setStreamingIndex(1); // Stream the shadow response (index 1)
       setSessionId(res.data.session_id || null);
+      // Reset streaming after animation
+      setTimeout(() => setStreamingIndex(-1), res.data.response.split(' ').length * 50);
     } catch (error) {
       console.error('Feature response error:', error);
       toast.error('Something went wrong');
@@ -589,7 +690,10 @@ const FeatureChatPage = ({ onBack, featureType }) => {
       });
       
       if (!sessionId) setSessionId(res.data.session_id);
+      const newIndex = messages.length + 1;
       setMessages(prev => [...prev, { role: 'shadow', content: res.data.response }]);
+      setStreamingIndex(newIndex);
+      setTimeout(() => setStreamingIndex(-1), res.data.response.split(' ').length * 50);
     } catch (error) {
       console.error('Chat error:', error);
       toast.error('Something went wrong');
@@ -630,7 +734,12 @@ const FeatureChatPage = ({ onBack, featureType }) => {
           )}
           
           {messages.map((msg, idx) => (
-            <ChatBubble key={idx} message={msg.content} isUser={msg.role === 'user'} />
+            <ChatBubble 
+              key={idx} 
+              message={msg.content} 
+              isUser={msg.role === 'user'} 
+              isStreaming={idx === streamingIndex}
+            />
           ))}
           
           {loading && messages.length > 0 && <TypingIndicator />}
